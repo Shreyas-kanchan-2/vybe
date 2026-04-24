@@ -1,0 +1,151 @@
+// socket.js — All Socket.io events
+
+const { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats } = require('./matchmaking');
+
+module.exports = function setupSockets(io) {
+
+  io.on('connection', (socket) => {
+    console.log(`✅ User connected: ${socket.id}`);
+
+    // ─── MATCHMAKING ─────────────────────────────────────────────
+
+    // Client sends: { mood, mode, anonymous }
+    // mood: 'hype' | 'lowkey' | 'deeptalk' | 'silly' | '3amfeels' | 'boredaf'
+    // mode: 'text' | 'voice' | 'video'
+    // anonymous: true | false
+    socket.on('find_match', ({ mood, mode, anonymous }) => {
+      console.log(`🔍 ${socket.id} looking for match | mood:${mood} mode:${mode}`);
+
+      const result = joinQueue(socket.id, mood, mode, anonymous);
+
+      if (result) {
+        // Match found — notify both users
+        const { roomId, partnerId, partnerAnon } = result;
+
+        // Join the socket room
+        socket.join(roomId);
+        io.sockets.sockets.get(partnerId)?.join(roomId);
+
+        // Tell both they're matched
+        socket.emit('match_found', {
+          roomId,
+          mood,
+          mode,
+          isInitiator: false, // partner is initiator for WebRTC
+          partnerAnonymous: partnerAnon
+        });
+
+        io.to(partnerId).emit('match_found', {
+          roomId,
+          mood,
+          mode,
+          isInitiator: true, // this user starts the WebRTC offer
+          partnerAnonymous: anonymous
+        });
+
+        console.log(`🎉 Match! Room: ${roomId} | ${socket.id} ↔ ${partnerId}`);
+      } else {
+        // Waiting for a match
+        socket.emit('waiting', { mood, mode });
+        console.log(`⏳ ${socket.id} waiting for match...`);
+      }
+    });
+
+    // Cancel search
+    socket.on('cancel_search', () => {
+      removeFromQueue(socket.id);
+      socket.emit('search_cancelled');
+      console.log(`❌ ${socket.id} cancelled search`);
+    });
+
+    // ─── TEXT CHAT ────────────────────────────────────────────────
+
+    // Client sends: { roomId, message, anonymous }
+    socket.on('send_message', ({ roomId, message, anonymous }) => {
+      if (!message || message.trim().length === 0) return;
+      if (message.length > 500) return; // limit message size
+
+      const data = {
+        message: message.trim(),
+        senderId: socket.id,
+        anonymous,
+        timestamp: Date.now()
+      };
+
+      // Send to everyone in room except sender
+      socket.to(roomId).emit('receive_message', data);
+    });
+
+    // Typing indicator
+    socket.on('typing', ({ roomId, isTyping }) => {
+      socket.to(roomId).emit('partner_typing', { isTyping });
+    });
+
+    // ─── WEBRTC SIGNALING (Voice/Video) ──────────────────────────
+
+    // SDP Offer (from initiator)
+    socket.on('webrtc_offer', ({ roomId, offer }) => {
+      socket.to(roomId).emit('webrtc_offer', { offer, senderId: socket.id });
+    });
+
+    // SDP Answer (from non-initiator)
+    socket.on('webrtc_answer', ({ roomId, answer }) => {
+      socket.to(roomId).emit('webrtc_answer', { answer, senderId: socket.id });
+    });
+
+    // ICE Candidate (both sides)
+    socket.on('webrtc_ice', ({ roomId, candidate }) => {
+      socket.to(roomId).emit('webrtc_ice', { candidate, senderId: socket.id });
+    });
+
+    // ─── REACTIONS ───────────────────────────────────────────────
+
+    socket.on('send_reaction', ({ roomId, emoji }) => {
+      socket.to(roomId).emit('receive_reaction', { emoji, senderId: socket.id });
+    });
+
+    // ─── SKIP / NEXT ─────────────────────────────────────────────
+
+    socket.on('skip', () => {
+      const result = leaveRoom(socket.id);
+      if (result) {
+        const { roomId, partnerId } = result;
+        socket.leave(roomId);
+
+        // Tell partner they were skipped
+        if (partnerId) {
+          io.to(partnerId).emit('partner_skipped');
+          io.sockets.sockets.get(partnerId)?.leave(roomId);
+        }
+
+        socket.emit('skipped_ok');
+        console.log(`⏭ ${socket.id} skipped in room ${roomId}`);
+      }
+    });
+
+    // ─── DISCONNECT ──────────────────────────────────────────────
+
+    socket.on('disconnect', () => {
+      console.log(`❌ User disconnected: ${socket.id}`);
+
+      // Remove from queue if waiting
+      removeFromQueue(socket.id);
+
+      // Notify partner if in a room
+      const result = leaveRoom(socket.id);
+      if (result) {
+        const { roomId, partnerId } = result;
+        if (partnerId) {
+          io.to(partnerId).emit('partner_disconnected');
+          io.sockets.sockets.get(partnerId)?.leave(roomId);
+        }
+      }
+    });
+
+    // ─── ADMIN / DEBUG ───────────────────────────────────────────
+
+    socket.on('get_stats', () => {
+      socket.emit('stats', getStats());
+    });
+  });
+};

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VYBE — Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/chat.css">
+</head>
+<body>
+
+<!-- SETUP SCREEN -->
+<div id="setup-screen" class="screen active">
+  <div class="setup-inner">
+    <div class="logo">VY<span>BE</span></div>
+    <h2>What's your vibe?</h2>
+    <p class="setup-sub">Pick your mood and how you want to connect</p>
+
+    <div class="setup-section">
+      <label>Your mood right now</label>
+      <div class="mood-grid" id="mood-grid">
+        <button class="mood-pill active" data-mood="hype">🔥 Hype</button>
+        <button class="mood-pill" data-mood="lowkey">😶‍🌫️ Lowkey</button>
+        <button class="mood-pill" data-mood="deeptalk">🧠 Deep Talk</button>
+        <button class="mood-pill" data-mood="silly">😂 Silly</button>
+        <button class="mood-pill" data-mood="3amfeels">🌙 3AM Feels</button>
+        <button class="mood-pill" data-mood="boredaf">🎮 Bored AF</button>
+      </div>
+    </div>
+
+    <div class="setup-section">
+      <label>Chat mode</label>
+      <div class="mode-grid" id="mode-grid">
+        <button class="mode-pill active" data-mode="text">💬 Text</button>
+        <button class="mode-pill" data-mode="voice">🎙️ Voice</button>
+        <button class="mode-pill" data-mode="video">📹 Video</button>
+      </div>
+    </div>
+
+    <div class="setup-section">
+      <label>Identity</label>
+      <div class="toggle-row">
+        <span>Stay anonymous</span>
+        <label class="toggle">
+          <input type="checkbox" id="anon-toggle" checked>
+          <span class="toggle-track"></span>
+        </label>
+      </div>
+    </div>
+
+    <button class="start-btn" id="start-btn">Find My Match →</button>
+  </div>
+</div>
+
+<!-- SEARCHING SCREEN -->
+<div id="searching-screen" class="screen">
+  <div class="searching-inner">
+    <div class="search-pulse">
+      <div class="pulse-ring r1"></div>
+      <div class="pulse-ring r2"></div>
+      <div class="pulse-ring r3"></div>
+      <div class="pulse-center" id="search-emoji">🔥</div>
+    </div>
+    <h3>Finding your vybe...</h3>
+    <p id="search-status">Looking for someone <span id="search-mood">hype</span> to chat with</p>
+    <button class="cancel-btn" id="cancel-btn">Cancel</button>
+  </div>
+</div>
+
+<!-- CHAT SCREEN -->
+<div id="chat-screen" class="screen">
+
+  <!-- TOP BAR -->
+  <div class="chat-topbar">
+    <div class="topbar-left">
+      <div class="logo-sm">VY<span>BE</span></div>
+      <div class="chat-mood" id="chat-mood-tag">🔥 Hype</div>
+    </div>
+    <div class="topbar-right">
+      <div class="mode-indicator" id="mode-indicator">💬 Text</div>
+      <div class="connection-dot" id="conn-dot"></div>
+      <button class="skip-btn" id="skip-btn">Skip →</button>
+    </div>
+  </div>
+
+  <!-- VIDEO (shown only in video mode) -->
+  <div class="video-area" id="video-area" style="display:none">
+    <video id="remote-video" autoplay playsinline></video>
+    <video id="local-video" autoplay playsinline muted></video>
+    <div class="video-controls">
+      <button class="vc-btn" id="toggle-cam" title="Toggle Camera">📷</button>
+      <button class="vc-btn" id="toggle-mic" title="Toggle Mic">🎙️</button>
+    </div>
+  </div>
+
+  <!-- VOICE (shown only in voice mode) -->
+  <div class="voice-area" id="voice-area" style="display:none">
+    <div class="voice-visual">
+      <div class="voice-ring vr1"></div>
+      <div class="voice-ring vr2"></div>
+      <div class="voice-avatar">👤</div>
+    </div>
+    <p class="voice-label">Voice connected</p>
+    <div class="voice-controls">
+      <button class="vc-btn" id="voice-toggle-mic" title="Toggle Mic">🎙️</button>
+    </div>
+  </div>
+
+  <!-- MESSAGES -->
+  <div class="messages-area" id="messages-area">
+    <div class="system-msg" id="welcome-msg">You matched! Say something 👋</div>
+  </div>
+
+  <!-- REACTIONS BAR -->
+  <div class="reactions-bar">
+    <button class="reaction-btn" data-emoji="🔥">🔥</button>
+    <button class="reaction-btn" data-emoji="😂">😂</button>
+    <button class="reaction-btn" data-emoji="👏">👏</button>
+    <button class="reaction-btn" data-emoji="❤️">❤️</button>
+    <button class="reaction-btn" data-emoji="💀">💀</button>
+  </div>
+
+  <!-- INPUT -->
+  <div class="chat-input-area" id="chat-input-area">
+    <div class="typing-indicator" id="typing-indicator" style="display:none">
+      <span></span><span></span><span></span>
+    </div>
+    <div class="input-row">
+      <input
+        type="text"
+        id="message-input"
+        placeholder="Type something..."
+        maxlength="500"
+        autocomplete="off"
+      />
+      <button class="send-btn" id="send-btn">↑</button>
+    </div>
+  </div>
+</div>
+
+<!-- DISCONNECTED SCREEN -->
+<div id="disconnected-screen" class="screen">
+  <div class="disc-inner">
+    <div class="disc-emoji">👻</div>
+    <h3 id="disc-title">They left the chat</h3>
+    <p id="disc-sub">The stranger has disconnected.</p>
+    <button class="start-btn" id="find-new-btn">Find Someone New →</button>
+    <button class="back-btn" id="go-home-btn">← Back to Home</button>
+  </div>
+</div>
+
+<!-- FLOATING REACTION -->
+<div class="float-reaction" id="float-reaction"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="js/webrtc.js"></script>
+<script src="js/chat.js"></script>
+</body>
+</html>
