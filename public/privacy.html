@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy Policy — VYBE</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black: #080808;
+    --acid: #CAFF00;
+    --coral: #FF4D6D;
+    --blue: #00D4FF;
+    --white: #F5F5F0;
+    --muted: #888880;
+    --card: #111111;
+    --border: #222222;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0.4;
+  }
+
+  nav {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 50;
+    padding: 24px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    background: rgba(8,8,8,0.7);
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--white);
+    text-decoration: none;
+  }
+  .logo span { color: var(--acid); }
+
+  .nav-cta {
+    background: var(--acid);
+    color: var(--black);
+    border: none;
+    padding: 10px 22px;
+    border-radius: 100px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.3px;
+    text-decoration: none;
+    display: inline-block;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .nav-cta:hover { transform: scale(1.05); box-shadow: 0 0 24px rgba(202,255,0,0.35); }
+
+  .container {
+    max-width: 800px;
+    margin: 160px auto 100px;
+    padding: 0 24px;
+    position: relative;
+    z-index: 2;
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 5vw, 48px);
+    font-weight: 800;
+    margin-bottom: 40px;
+    letter-spacing: -1px;
+  }
+
+  h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    margin-top: 48px;
+    margin-bottom: 16px;
+    color: var(--acid);
+  }
+
+  p, ul {
+    font-size: 16px;
+    color: var(--muted);
+    line-height: 1.7;
+    margin-bottom: 20px;
+  }
+
+  ul {
+    padding-left: 24px;
+  }
+
+  li {
+    margin-bottom: 8px;
+  }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 40px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .footer-logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--white);
+  }
+  .footer-logo span { color: var(--acid); }
+  .footer-copy { font-size: 13px; color: #333; }
+  .footer-links { display: flex; gap: 24px; }
+  .footer-links a {
+    font-size: 13px;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .footer-links a:hover { color: var(--white); }
+
+  @media (max-width: 768px) {
+    nav { padding: 20px 24px; }
+    footer { flex-direction: column; align-items: flex-start; padding: 32px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="logo">VY<span>BE</span></a>
+  <a class="nav-cta" href="/chat.html">Start Chatting →</a>
+</nav>
+
+<div class="container">
+  <h1>Privacy Policy</h1>
+  
+  <p>Last updated: April 30, 2026</p>
+
+  <p>At VYBE, we take your privacy and safety seriously. This Privacy Policy explains how we collect, use, and protect your data when you use our platform.</p>
+
+  <h2>1. What Data We Collect</h2>
+  <p>To provide our services and ensure safety, we collect the following information:</p>
+  <ul>
+    <li><strong>IP Addresses:</strong> Used for tracking bans, moderation, and basic analytical purposes.</li>
+    <li><strong>Chat Messages:</strong> Sent through our system during active sessions.</li>
+    <li><strong>Usage Data:</strong> Information such as the mood and mode you select when finding a match.</li>
+  </ul>
+
+  <h2>2. How Data is Used</h2>
+  <p>We use the collected information for the following purposes:</p>
+  <ul>
+    <li>Matching users with similar vibes and preferences.</li>
+    <li>Operating, maintaining, and improving the service.</li>
+    <li>Moderation, including filtering out abusive content, hateful speech, and nudity.</li>
+    <li>Enforcing our Terms & Conditions and protecting our community.</li>
+  </ul>
+
+  <h2>3. Anonymity & Data Storage</h2>
+  <p>While we do not require you to provide a real name or create an account, <strong>there is no guarantee of absolute anonymity.</strong></p>
+  <p>Data such as chat messages and IP addresses may be stored temporarily for safety, reporting, and moderation purposes. We actively monitor messages automatically to prevent policy violations.</p>
+
+  <h2>4. No Selling of Personal Data</h2>
+  <p>We respect your privacy. <strong>We do not and will not sell your personal data</strong> to third parties.</p>
+
+  <h2>5. Contact</h2>
+  <p>If you have any questions about this Privacy Policy, please contact us through our main website.</p>
+</div>
+
+<footer>
+  <div class="footer-logo">VY<span>BE</span></div>
+  <div class="footer-copy">© 2026 Vybe. Built for the weird ones.</div>
+  <div class="footer-links">
+    <a href="/privacy.html">Privacy</a>
+    <a href="/terms.html">Terms</a>
+  </div>
+</footer>
+
+</body>
+</html>

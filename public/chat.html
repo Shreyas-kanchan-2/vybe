@@ -155,5 +155,123 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="js/webrtc.js"></script>
 <script src="js/chat.js"></script>
+<!-- AGE VERIFICATION POPUP -->
+<style>
+  .age-popup-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(8,8,8,0.9);
+    backdrop-filter: blur(8px);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  .age-popup-overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .age-popup-content {
+    background: #111111;
+    border: 1px solid #222222;
+    padding: 40px;
+    border-radius: 24px;
+    max-width: 400px;
+    text-align: center;
+    transform: translateY(20px);
+    transition: transform 0.3s ease;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .age-popup-overlay.show .age-popup-content {
+    transform: translateY(0);
+  }
+  .age-popup-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: #F5F5F0;
+  }
+  .age-popup-text {
+    font-size: 15px;
+    color: #888880;
+    margin-bottom: 32px;
+    line-height: 1.5;
+  }
+  .age-popup-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .btn-popup-confirm {
+    background: #CAFF00;
+    color: #080808;
+    border: none;
+    padding: 16px 36px;
+    border-radius: 100px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+  .btn-popup-confirm:hover {
+    transform: scale(1.04);
+    box-shadow: 0 0 36px rgba(202,255,0,0.45);
+  }
+  .btn-popup-exit {
+    background: transparent;
+    color: #F5F5F0;
+    border: 1px solid #222222;
+    padding: 16px 36px;
+    border-radius: 100px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+  .btn-popup-exit:hover {
+    border-color: rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.05);
+  }
+</style>
+
+<div id="age-popup" class="age-popup-overlay">
+  <div class="age-popup-content">
+    <h2 class="age-popup-title">Age Verification</h2>
+    <p class="age-popup-text">You must be 16 years or older to use this app. Do you confirm?</p>
+    <div class="age-popup-buttons">
+      <button class="btn-popup-confirm" onclick="confirmAge()">Yes, I am 16+</button>
+      <button class="btn-popup-exit" onclick="exitApp()">Exit</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!localStorage.getItem('vybe_age_confirmed')) {
+      document.getElementById('age-popup').classList.add('show');
+    }
+  });
+
+  function confirmAge() {
+    localStorage.setItem('vybe_age_confirmed', 'true');
+    document.getElementById('age-popup').classList.remove('show');
+  }
+
+  function exitApp() {
+    window.location.href = 'https://google.com';
+  }
+</script>
 </body>
 </html>

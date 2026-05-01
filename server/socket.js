@@ -1,11 +1,18 @@
 // socket.js — All Socket.io events
 
-const { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats } = require('./matchmaking');
+const { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms } = require('./matchmaking');
+const { isBanned, checkMessage, reportUser } = require('./moderation');
 
 module.exports = function setupSockets(io) {
 
   io.on('connection', (socket) => {
-    console.log(`✅ User connected: ${socket.id}`);
+    const userIp = socket.handshake.headers['x-forwarded-for'] || socket.handshake.address;
+    console.log(`✅ User connected: ${socket.id} (IP: ${userIp})`);
+
+    // Prevent socket errors from crashing the server
+    socket.on('error', (err) => {
+      console.error(`Socket error for ${socket.id}:`, err);
+    });
 
     // ─── MATCHMAKING ─────────────────────────────────────────────
 
@@ -15,6 +22,13 @@ module.exports = function setupSockets(io) {
     // anonymous: true | false
     socket.on('find_match', ({ mood, mode, anonymous }) => {
       console.log(`🔍 ${socket.id} looking for match | mood:${mood} mode:${mode}`);
+
+      if (isBanned(userIp)) {
+        console.log(`🚫 Banned user ${userIp} tried to find a match.`);
+        // Emit waiting to pretend it's working so we don't break frontend
+        socket.emit('waiting', { mood, mode });
+        return;
+      }
 
       const result = joinQueue(socket.id, mood, mode, anonymous);
 
@@ -64,6 +78,17 @@ module.exports = function setupSockets(io) {
     socket.on('send_message', ({ roomId, message, anonymous }) => {
       if (!message || message.trim().length === 0) return;
       if (message.length > 500) return; // limit message size
+
+      const modResult = checkMessage(userIp, message);
+      
+      if (!modResult.allowed) {
+        if (modResult.replaceMessage) {
+          message = "Message removed due to policy violation";
+        } else {
+          // If not replacing (e.g. rate limited/spam), just drop the message
+          return; 
+        }
+      }
 
       const data = {
         message: message.trim(),
@@ -120,6 +145,23 @@ module.exports = function setupSockets(io) {
 
         socket.emit('skipped_ok');
         console.log(`⏭ ${socket.id} skipped in room ${roomId}`);
+      }
+    });
+
+    // ─── REPORTING ───────────────────────────────────────────────
+
+    socket.on('report_user', ({ reason } = {}) => {
+      const userRoomInfo = getUserRoom(socket.id);
+      if (!userRoomInfo) return;
+      
+      const { room } = userRoomInfo;
+      const partnerSocketId = room.users.find(id => id !== socket.id);
+      if (!partnerSocketId) return;
+
+      const partnerSocket = io.sockets.sockets.get(partnerSocketId);
+      if (partnerSocket) {
+        const partnerIp = partnerSocket.handshake.headers['x-forwarded-for'] || partnerSocket.handshake.address;
+        reportUser(userIp, partnerIp, reason || 'User reported from frontend');
       }
     });
 

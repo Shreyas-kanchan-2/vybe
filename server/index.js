@@ -1,5 +1,13 @@
 // index.js — VYBE Main Server
 
+// Prevent server crash from unhandled exceptions/rejections
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err);
+});
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
 require('dotenv').config();
 const express = require('express');
 const http = require('http');
@@ -13,17 +21,13 @@ const app = express();
 const server = http.createServer(app);
 
 // ─── CORS ────────────────────────────────────────────────────────
-const allowedOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(',')
-  : ['http://localhost:3000', 'http://localhost:5500', 'http://127.0.0.1:5500'];
-
-app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use(cors({ origin: '*' }));
 app.use(express.json());
 
 // ─── SOCKET.IO ───────────────────────────────────────────────────
 const io = new Server(server, {
   cors: {
-    origin: allowedOrigins,
+    origin: "*",
     methods: ['GET', 'POST']
   },
   pingTimeout: 60000,
@@ -61,6 +65,12 @@ app.post('/api/waitlist', (req, res) => {
 // Get waitlist count (public)
 app.get('/api/waitlist/count', (req, res) => {
   res.json({ count: waitlist.length + 2847 }); // base count for social proof
+});
+
+// Global Error Handler Middleware
+app.use((err, req, res, next) => {
+  console.error('[Server Error]', err.stack || err);
+  res.status(500).json({ error: 'Internal Server Error' });
 });
 
 // ─── CATCH-ALL — Serve index.html for all routes ─────────────────
