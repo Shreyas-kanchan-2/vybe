@@ -167,6 +167,7 @@ socket.on('disconnect', () => {
 
 // ─── CHAT INPUT ───────────────────────────────────────────────────
 const messageInput = document.getElementById('message-input');
+let isTypingEmitted = false;
 
 messageInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) {
@@ -177,10 +178,14 @@ messageInput.addEventListener('keydown', (e) => {
 
 messageInput.addEventListener('input', () => {
   if (!currentRoom) return;
-  socket.emit('typing', { roomId: currentRoom, isTyping: true });
+  if (!isTypingEmitted) {
+    socket.emit('typing', { roomId: currentRoom, isTyping: true });
+    isTypingEmitted = true;
+  }
   clearTimeout(typingTimer);
   typingTimer = setTimeout(() => {
     socket.emit('typing', { roomId: currentRoom, isTyping: false });
+    isTypingEmitted = false;
   }, 1500);
 });
 
@@ -200,6 +205,7 @@ function sendMessage() {
   addMessage(msg, 'out', isAnonymous, Date.now());
   input.value = '';
   socket.emit('typing', { roomId: currentRoom, isTyping: false });
+  isTypingEmitted = false;
 }
 
 // ─── REACTIONS ────────────────────────────────────────────────────
@@ -309,6 +315,15 @@ function escapeHtml(text) {
   const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
   return text.replace(/[&<>"']/g, m => map[m]);
 }
+
+// Pause animations on inactive tab
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    document.body.classList.add('paused-animations');
+  } else {
+    document.body.classList.remove('paused-animations');
+  }
+});
 
 // ─── INIT ─────────────────────────────────────────────────────────
 showScreen('setup-screen');

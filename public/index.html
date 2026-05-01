@@ -61,6 +61,8 @@
     pointer-events: none;
     z-index: 100;
     opacity: 0.4;
+    will-change: transform;
+    transform: translateZ(0);
   }
 
   /* NAV */
@@ -199,12 +201,14 @@
     position: absolute;
     border-radius: 50%;
     filter: blur(80px);
+    will-change: transform;
+    transform: translateZ(0);
     opacity: 0.15;
     animation: drift 12s ease-in-out infinite;
   }
-  .orb-1 { width: 500px; height: 500px; background: var(--acid); top: -100px; left: -150px; animation-delay: 0s; }
-  .orb-2 { width: 400px; height: 400px; background: var(--coral); bottom: -100px; right: -100px; animation-delay: -4s; }
-  .orb-3 { width: 300px; height: 300px; background: var(--blue); top: 40%; left: 50%; animation-delay: -8s; }
+  .orb-1 { width: clamp(300px, 50vw, 500px); height: clamp(300px, 50vw, 500px); background: var(--acid); top: -100px; left: -150px; animation-delay: 0s; }
+  .orb-2 { width: clamp(250px, 40vw, 400px); height: clamp(250px, 40vw, 400px); background: var(--coral); bottom: -100px; right: -100px; animation-delay: -4s; }
+  .orb-3 { width: clamp(200px, 30vw, 300px); height: clamp(200px, 30vw, 300px); background: var(--blue); top: 40%; left: 50%; animation-delay: -8s; }
 
   @keyframes drift {
     0%, 100% { transform: translate(0, 0) scale(1); }
@@ -352,7 +356,8 @@
     border-radius: 100px;
     font-family: 'DM Sans', sans-serif;
     font-size: 15px;
-    width: 300px;
+    width: 100%;
+    max-width: 300px;
     outline: none;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
     cursor: none;
@@ -636,9 +641,9 @@
     border: 1px solid;
     animation: rotate 20s linear infinite;
   }
-  .ring-1 { width: 320px; height: 320px; border-color: rgba(202,255,0,0.15); animation-duration: 25s; }
-  .ring-2 { width: 240px; height: 240px; border-color: rgba(255,77,109,0.1); animation-direction: reverse; animation-duration: 18s; }
-  .ring-3 { width: 160px; height: 160px; border-color: rgba(0,212,255,0.1); animation-duration: 12s; }
+  .ring-1 { width: clamp(200px, 80vw, 320px); height: clamp(200px, 80vw, 320px); border-color: rgba(202,255,0,0.15); animation-duration: 25s; }
+  .ring-2 { width: clamp(140px, 60vw, 240px); height: clamp(140px, 60vw, 240px); border-color: rgba(255,77,109,0.1); animation-direction: reverse; animation-duration: 18s; }
+  .ring-3 { width: clamp(80px, 40vw, 160px); height: clamp(80px, 40vw, 160px); border-color: rgba(0,212,255,0.1); animation-duration: 12s; }
 
   @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
@@ -816,15 +821,22 @@
   .success-msg.show { display: flex; }
 
   @media (max-width: 768px) {
-    nav { padding: 20px 24px; }
-    .nav-tag { display: none; }
-    .section { padding: 80px 24px; }
+    .hero-title { font-size: clamp(40px, 10vw, 60px); }
+    .moods-inner, .anon-section { grid-template-columns: 1fr; gap: 40px; }
+    .mood-cards-display { grid-template-columns: 1fr; }
     .modes-grid { grid-template-columns: 1fr; }
-    .moods-inner { grid-template-columns: 1fr; gap: 48px; }
-    .anon-section { grid-template-columns: 1fr; gap: 48px; padding: 80px 24px; }
-    .anon-visual { height: 280px; }
+    .section, .moods-showcase, .anon-section, .final-cta { padding: 60px 24px; }
+    nav { padding: 16px 24px; }
+    .hero { padding: 100px 24px 60px; }
+    .signup-area { flex-direction: column; width: 100%; align-items: center; }
     .coming-grid { grid-template-columns: 1fr; }
+    .nav-tag { display: none; }
+    .anon-visual { height: 280px; }
     footer { flex-direction: column; align-items: flex-start; padding: 32px 24px; }
+  }
+
+  .paused-animations * {
+    animation-play-state: paused !important;
   }
 
   /* Age Verification Popup */
@@ -1151,6 +1163,15 @@
 </div>
 
 <script>
+  // Pause animations when tab is inactive
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      document.body.classList.add('paused-animations');
+    } else {
+      document.body.classList.remove('paused-animations');
+    }
+  });
+
   // Age Verification
   document.addEventListener('DOMContentLoaded', () => {
     if (!localStorage.getItem('vybe_age_confirmed')) {
