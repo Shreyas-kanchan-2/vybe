@@ -153,6 +153,18 @@ socket.on('skipped_ok', () => {
   showScreen('setup-screen');
 });
 
+// Handle server/network disconnect (especially for mobile silent drops)
+socket.on('disconnect', () => {
+  if (currentRoom) {
+    handleDisconnect('Connection Lost', 'You were disconnected from the server.');
+  } else {
+    // If searching or in setup, just return to setup
+    cleanupPeer();
+    currentRoom = null;
+    showScreen('setup-screen');
+  }
+});
+
 // ─── CHAT INPUT ───────────────────────────────────────────────────
 const messageInput = document.getElementById('message-input');
 

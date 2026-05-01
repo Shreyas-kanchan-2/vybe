@@ -16,12 +16,12 @@ const userRoomMap = {};
  * Returns a match { roomId, partnerId } if found, or null if waiting.
  */
 function joinQueue(socketId, mood, mode, anonymous) {
+  // Remove if already in queue (reconnect case)
+  removeFromQueue(socketId);
+
   const key = `${mood}_${mode}`;
 
   if (!waitingQueues[key]) waitingQueues[key] = [];
-
-  // Remove if already in queue (reconnect case)
-  removeFromQueue(socketId);
 
   // Check if someone is already waiting with same mood+mode
   if (waitingQueues[key].length > 0) {
