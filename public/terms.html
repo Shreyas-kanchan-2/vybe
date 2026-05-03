@@ -1,201 +1,257 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Terms & Conditions — VYBE</title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --black: #080808;
-    --acid: #CAFF00;
-    --coral: #FF4D6D;
-    --blue: #00D4FF;
-    --white: #F5F5F0;
-    --muted: #888880;
-    --card: #111111;
-    --border: #222222;
-  }
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terms & Conditions — VYBE</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --black: #080808;
+      --acid: #CAFF00;
+      --coral: #FF4D6D;
+      --blue: #00D4FF;
+      --white: #F5F5F0;
+      --muted: #888880;
+      --card: #111111;
+      --border: #222222;
+    }
 
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-  html { scroll-behavior: smooth; }
+    html {
+      scroll-behavior: smooth;
+    }
 
-  body {
-    background: var(--black);
-    color: var(--white);
-    font-family: 'DM Sans', sans-serif;
-    overflow-x: hidden;
-  }
+    body {
+      background: var(--black);
+      color: var(--white);
+      font-family: 'DM Sans', sans-serif;
+      overflow-x: hidden;
+    }
 
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
-    pointer-events: none;
-    z-index: 100;
-    opacity: 0.4;
-  }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 100;
+      opacity: 0.4;
+    }
 
-  nav {
-    position: fixed; top: 0; left: 0; right: 0;
-    z-index: 50;
-    padding: 24px 48px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid rgba(255,255,255,0.04);
-    background: rgba(8,8,8,0.7);
-  }
+    nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      padding: 24px 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      background: rgba(8, 8, 8, 0.7);
+    }
 
-  .logo {
-    font-family: 'Syne', sans-serif;
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: -0.5px;
-    color: var(--white);
-    text-decoration: none;
-  }
-  .logo span { color: var(--acid); }
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--white);
+      text-decoration: none;
+    }
 
-  .nav-cta {
-    background: var(--acid);
-    color: var(--black);
-    border: none;
-    padding: 10px 22px;
-    border-radius: 100px;
-    font-family: 'Syne', sans-serif;
-    font-weight: 700;
-    font-size: 13px;
-    letter-spacing: 0.3px;
-    text-decoration: none;
-    display: inline-block;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-  }
-  .nav-cta:hover { transform: scale(1.05); box-shadow: 0 0 24px rgba(202,255,0,0.35); }
+    .logo span {
+      color: var(--acid);
+    }
 
-  .container {
-    max-width: 800px;
-    margin: 160px auto 100px;
-    padding: 0 24px;
-    position: relative;
-    z-index: 2;
-  }
+    .nav-cta {
+      background: var(--acid);
+      color: var(--black);
+      border: none;
+      padding: 10px 22px;
+      border-radius: 100px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.3px;
+      text-decoration: none;
+      display: inline-block;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
 
-  h1 {
-    font-family: 'Syne', sans-serif;
-    font-size: clamp(32px, 5vw, 48px);
-    font-weight: 800;
-    margin-bottom: 40px;
-    letter-spacing: -1px;
-  }
+    .nav-cta:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 24px rgba(202, 255, 0, 0.35);
+    }
 
-  h2 {
-    font-family: 'Syne', sans-serif;
-    font-size: 24px;
-    font-weight: 700;
-    margin-top: 48px;
-    margin-bottom: 16px;
-    color: var(--acid);
-  }
+    .container {
+      max-width: 800px;
+      margin: 160px auto 100px;
+      padding: 0 24px;
+      position: relative;
+      z-index: 2;
+    }
 
-  p, ul {
-    font-size: 16px;
-    color: var(--muted);
-    line-height: 1.7;
-    margin-bottom: 20px;
-  }
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 800;
+      margin-bottom: 40px;
+      letter-spacing: -1px;
+    }
 
-  ul {
-    padding-left: 24px;
-  }
+    h2 {
+      font-family: 'Syne', sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      margin-top: 48px;
+      margin-bottom: 16px;
+      color: var(--acid);
+    }
 
-  li {
-    margin-bottom: 8px;
-  }
+    p,
+    ul {
+      font-size: 16px;
+      color: var(--muted);
+      line-height: 1.7;
+      margin-bottom: 20px;
+    }
 
-  footer {
-    border-top: 1px solid var(--border);
-    padding: 40px 48px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 16px;
-  }
+    ul {
+      padding-left: 24px;
+    }
 
-  .footer-logo {
-    font-family: 'Syne', sans-serif;
-    font-size: 18px;
-    font-weight: 800;
-    color: var(--white);
-  }
-  .footer-logo span { color: var(--acid); }
-  .footer-copy { font-size: 13px; color: #333; }
-  .footer-links { display: flex; gap: 24px; }
-  .footer-links a {
-    font-size: 13px;
-    color: var(--muted);
-    text-decoration: none;
-    transition: color 0.2s;
-  }
-  .footer-links a:hover { color: var(--white); }
+    li {
+      margin-bottom: 8px;
+    }
 
-  @media (max-width: 768px) {
-    nav { padding: 20px 24px; }
-    footer { flex-direction: column; align-items: flex-start; padding: 32px 24px; }
-  }
-</style>
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 40px 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .footer-logo {
+      font-family: 'Syne', sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--white);
+    }
+
+    .footer-logo span {
+      color: var(--acid);
+    }
+
+    .footer-copy {
+      font-size: 13px;
+      color: #333;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 24px;
+    }
+
+    .footer-links a {
+      font-size: 13px;
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .footer-links a:hover {
+      color: var(--white);
+    }
+
+    @media (max-width: 768px) {
+      nav {
+        padding: 20px 24px;
+      }
+
+      footer {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 32px 24px;
+      }
+    }
+  </style>
 </head>
+
 <body>
 
-<nav>
-  <a href="/" class="logo">VY<span>BE</span></a>
-  <a class="nav-cta" href="/chat.html">Start Chatting →</a>
-</nav>
+  <nav>
+    <a href="/" class="logo">VY<span>BE</span></a>
+    <a class="nav-cta" href="/chat.html">Start Chatting →</a>
+  </nav>
 
-<div class="container">
-  <h1>Terms & Conditions</h1>
-  
-  <p>Last updated: April 30, 2026</p>
+  <div class="container">
+    <h1>Terms & Conditions</h1>
 
-  <p>By using VYBE, you agree to comply with and be bound by the following Terms & Conditions. Please read them carefully.</p>
+    <p>Last updated: April 30, 2026</p>
 
-  <h2>1. Age Restriction</h2>
-  <p><strong>This application is strictly for users aged 16 and older.</strong> By accessing or using the platform, you represent and warrant that you are at least 16 years of age. If you are under 16, you may not use this service.</p>
+    <p>By using VYBE, you agree to comply with and be bound by the following Terms & Conditions. Please read them
+      carefully.</p>
 
-  <h2>2. Acceptable Use and Behavior</h2>
-  <p>You agree to use the service responsibly. The following behaviors are strictly prohibited:</p>
-  <ul>
-    <li>Sharing or displaying nudity or sexually explicit content.</li>
-    <li>Engaging in harassment, bullying, or threats against other users.</li>
-    <li>Using hate speech, slurs, or discriminatory language.</li>
-    <li>Participating in or promoting any illegal activity.</li>
-  </ul>
-  <p>Users are solely responsible for their own behavior and the content they transmit on the platform.</p>
+    <h2>1. Age Restriction</h2>
+    <p><strong>This application is strictly for users aged 16 and older.</strong> By accessing or using the platform,
+      you represent and warrant that you are at least 16 years of age. If you are under 16, you may not use this
+      service.</p>
 
-  <h2>3. Enforcement and Moderation</h2>
-  <p>We actively monitor chats for safety and moderation purposes. We reserve the right to remove any content that violates these Terms.</p>
-  <p><strong>Violating these Terms can lead to a temporary or permanent ban without prior notice.</strong> Our automated moderation systems may filter messages or block users automatically if policy violations are detected.</p>
+    <h2>2. Acceptable Use and Behavior</h2>
+    <p>You agree to use the service responsibly. The following behaviors are strictly prohibited:</p>
+    <ul>
+      <li>Sharing or displaying nudity or sexually explicit content.</li>
+      <li>Engaging in harassment, bullying, or threats against other users.</li>
+      <li>Using hate speech, slurs, or discriminatory language.</li>
+      <li>Participating in or promoting any illegal activity.</li>
+    </ul>
+    <p>Users are solely responsible for their own behavior and the content they transmit on the platform.</p>
 
-  <h2>4. Limitation of Liability</h2>
-  <p>VYBE provides a platform for users to communicate with each other. <strong>The platform is not liable for user-generated content.</strong> We do not endorse, support, represent, or guarantee the completeness, truthfulness, accuracy, or reliability of any communications posted via the service.</p>
-  
-  <h2>5. Changes to Terms</h2>
-  <p>We reserve the right to modify these terms at any time. Your continued use of the platform constitutes your acceptance of the new Terms & Conditions.</p>
+    <h2>3. Enforcement and Moderation</h2>
+    <p>We actively monitor chats for safety and moderation purposes. We reserve the right to remove any content that
+      violates these Terms.</p>
+    <p><strong>Violating these Terms can lead to a temporary or permanent ban without prior notice.</strong> Our
+      automated moderation systems may filter messages or block users automatically if policy violations are detected.
+    </p>
 
-</div>
+    <h2>4. Limitation of Liability</h2>
+    <p>VYBE provides a platform for users to communicate with each other. <strong>The platform is not liable for
+        user-generated content.</strong> We do not endorse, support, represent, or guarantee the completeness,
+      truthfulness, accuracy, or reliability of any communications posted via the service.</p>
 
-<footer>
-  <div class="footer-logo">VY<span>BE</span></div>
-  <div class="footer-copy">© 2026 Vybe. Built for the weird ones.</div>
-  <div class="footer-links">
-    <a href="/privacy.html">Privacy</a>
-    <a href="/terms.html">Terms</a>
+    <h2>5. Changes to Terms</h2>
+    <p>We reserve the right to modify these terms at any time. Your continued use of the platform constitutes your
+      acceptance of the new Terms & Conditions.</p>
+
   </div>
-</footer>
+
+  <footer>
+    <div class="footer-logo">VY<span>BE</span></div>
+    <div class="footer-copy">© 2026 Vybe. Built for the weird ones.</div>
+    <div class="footer-links">
+      <a href="/privacy.html">Privacy</a>
+      <a href="/terms.html">Terms</a>
+    </div>
+  </footer>
 
 </body>
+
 </html>

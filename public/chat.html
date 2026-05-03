@@ -1,277 +1,289 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VYBE — Chat</title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/chat.css">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VYBE — Chat</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="css/chat.css">
 </head>
+
 <body>
 
-<!-- SETUP SCREEN -->
-<div id="setup-screen" class="screen active">
-  <div class="setup-inner">
-    <div class="logo">VY<span>BE</span></div>
-    <h2>What's your vibe?</h2>
-    <p class="setup-sub">Pick your mood and how you want to connect</p>
+  <!-- SETUP SCREEN -->
+  <div id="setup-screen" class="screen active">
+    <div class="setup-inner">
+      <div class="logo">VY<span>BE</span></div>
+      <h2>What's your vibe?</h2>
+      <p class="setup-sub">Pick your mood and how you want to connect</p>
 
-    <div class="setup-section">
-      <label>Your mood right now</label>
-      <div class="mood-grid" id="mood-grid">
-        <button class="mood-pill active" data-mood="hype">🔥 Hype</button>
-        <button class="mood-pill" data-mood="lowkey">😶‍🌫️ Lowkey</button>
-        <button class="mood-pill" data-mood="deeptalk">🧠 Deep Talk</button>
-        <button class="mood-pill" data-mood="silly">😂 Silly</button>
-        <button class="mood-pill" data-mood="3amfeels">🌙 3AM Feels</button>
-        <button class="mood-pill" data-mood="boredaf">🎮 Bored AF</button>
+      <div class="setup-section">
+        <label>Your mood right now</label>
+        <div class="mood-grid" id="mood-grid">
+          <button class="mood-pill active" data-mood="hype">🔥 Hype</button>
+          <button class="mood-pill" data-mood="lowkey">😶‍🌫️ Lowkey</button>
+          <button class="mood-pill" data-mood="deeptalk">🧠 Deep Talk</button>
+          <button class="mood-pill" data-mood="silly">😂 Silly</button>
+          <button class="mood-pill" data-mood="3amfeels">🌙 3AM Feels</button>
+          <button class="mood-pill" data-mood="boredaf">🎮 Bored AF</button>
+        </div>
+      </div>
+
+      <div class="setup-section">
+        <label>Chat mode</label>
+        <div class="mode-grid" id="mode-grid">
+          <button class="mode-pill active" data-mode="text">💬 Text</button>
+          <button class="mode-pill" data-mode="voice">🎙️ Voice</button>
+          <button class="mode-pill" data-mode="video">📹 Video</button>
+        </div>
+      </div>
+
+      <div class="setup-section">
+        <label>Identity</label>
+        <div class="toggle-row">
+          <span>Stay anonymous</span>
+          <label class="toggle">
+            <input type="checkbox" id="anon-toggle" checked>
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+      </div>
+
+      <button class="start-btn" id="start-btn">Find My Match →</button>
+    </div>
+  </div>
+
+  <!-- SEARCHING SCREEN -->
+  <div id="searching-screen" class="screen">
+    <div class="searching-inner">
+      <div class="search-pulse">
+        <div class="pulse-ring r1"></div>
+        <div class="pulse-ring r2"></div>
+        <div class="pulse-ring r3"></div>
+        <div class="pulse-center" id="search-emoji">🔥</div>
+      </div>
+      <h3>Finding your vybe...</h3>
+      <p id="search-status">Looking for someone <span id="search-mood">hype</span> to chat with</p>
+      <button class="cancel-btn" id="cancel-btn">Cancel</button>
+    </div>
+  </div>
+
+  <!-- CHAT SCREEN -->
+  <div id="chat-screen" class="screen">
+
+    <!-- TOP BAR -->
+    <div class="chat-topbar">
+      <div class="topbar-left">
+        <div class="logo-sm">VY<span>BE</span></div>
+        <div class="chat-mood" id="chat-mood-tag">🔥 Hype</div>
+      </div>
+      <div class="topbar-right">
+        <div class="mode-indicator" id="mode-indicator">💬 Text</div>
+        <div class="connection-dot" id="conn-dot"></div>
+        <button class="skip-btn" id="skip-btn">Skip →</button>
       </div>
     </div>
 
-    <div class="setup-section">
-      <label>Chat mode</label>
-      <div class="mode-grid" id="mode-grid">
-        <button class="mode-pill active" data-mode="text">💬 Text</button>
-        <button class="mode-pill" data-mode="voice">🎙️ Voice</button>
-        <button class="mode-pill" data-mode="video">📹 Video</button>
+    <!-- VIDEO (shown only in video mode) -->
+    <div class="video-area" id="video-area" style="display:none">
+      <video id="remote-video" autoplay playsinline></video>
+      <video id="local-video" autoplay playsinline muted></video>
+      <div class="video-controls">
+        <button class="vc-btn" id="toggle-cam" title="Toggle Camera">📷</button>
+        <button class="vc-btn" id="toggle-mic" title="Toggle Mic">🎙️</button>
       </div>
     </div>
 
-    <div class="setup-section">
-      <label>Identity</label>
-      <div class="toggle-row">
-        <span>Stay anonymous</span>
-        <label class="toggle">
-          <input type="checkbox" id="anon-toggle" checked>
-          <span class="toggle-track"></span>
-        </label>
+    <!-- VOICE (shown only in voice mode) -->
+    <div class="voice-area" id="voice-area" style="display:none">
+      <div class="voice-visual">
+        <div class="voice-ring vr1"></div>
+        <div class="voice-ring vr2"></div>
+        <div class="voice-avatar">👤</div>
+      </div>
+      <p class="voice-label">Voice connected</p>
+      <div class="voice-controls">
+        <button class="vc-btn" id="voice-toggle-mic" title="Toggle Mic">🎙️</button>
       </div>
     </div>
 
-    <button class="start-btn" id="start-btn">Find My Match →</button>
-  </div>
-</div>
-
-<!-- SEARCHING SCREEN -->
-<div id="searching-screen" class="screen">
-  <div class="searching-inner">
-    <div class="search-pulse">
-      <div class="pulse-ring r1"></div>
-      <div class="pulse-ring r2"></div>
-      <div class="pulse-ring r3"></div>
-      <div class="pulse-center" id="search-emoji">🔥</div>
+    <!-- MESSAGES -->
+    <div class="messages-area" id="messages-area">
+      <div class="system-msg" id="welcome-msg">You matched! Say something 👋</div>
     </div>
-    <h3>Finding your vybe...</h3>
-    <p id="search-status">Looking for someone <span id="search-mood">hype</span> to chat with</p>
-    <button class="cancel-btn" id="cancel-btn">Cancel</button>
-  </div>
-</div>
 
-<!-- CHAT SCREEN -->
-<div id="chat-screen" class="screen">
-
-  <!-- TOP BAR -->
-  <div class="chat-topbar">
-    <div class="topbar-left">
-      <div class="logo-sm">VY<span>BE</span></div>
-      <div class="chat-mood" id="chat-mood-tag">🔥 Hype</div>
+    <!-- REACTIONS BAR -->
+    <div class="reactions-bar">
+      <button class="reaction-btn" data-emoji="🔥">🔥</button>
+      <button class="reaction-btn" data-emoji="😂">😂</button>
+      <button class="reaction-btn" data-emoji="👏">👏</button>
+      <button class="reaction-btn" data-emoji="❤️">❤️</button>
+      <button class="reaction-btn" data-emoji="💀">💀</button>
     </div>
-    <div class="topbar-right">
-      <div class="mode-indicator" id="mode-indicator">💬 Text</div>
-      <div class="connection-dot" id="conn-dot"></div>
-      <button class="skip-btn" id="skip-btn">Skip →</button>
+
+    <!-- INPUT -->
+    <div class="chat-input-area" id="chat-input-area">
+      <div class="typing-indicator" id="typing-indicator" style="display:none">
+        <span></span><span></span><span></span>
+      </div>
+      <div class="input-row">
+        <input type="text" id="message-input" placeholder="Type something..." maxlength="500" autocomplete="off" />
+        <button class="send-btn" id="send-btn">↑</button>
+      </div>
     </div>
   </div>
 
-  <!-- VIDEO (shown only in video mode) -->
-  <div class="video-area" id="video-area" style="display:none">
-    <video id="remote-video" autoplay playsinline></video>
-    <video id="local-video" autoplay playsinline muted></video>
-    <div class="video-controls">
-      <button class="vc-btn" id="toggle-cam" title="Toggle Camera">📷</button>
-      <button class="vc-btn" id="toggle-mic" title="Toggle Mic">🎙️</button>
+  <!-- DISCONNECTED SCREEN -->
+  <div id="disconnected-screen" class="screen">
+    <div class="disc-inner">
+      <div class="disc-emoji">👻</div>
+      <h3 id="disc-title">They left the chat</h3>
+      <p id="disc-sub">The stranger has disconnected.</p>
+      <button class="start-btn" id="find-new-btn">Find Someone New →</button>
+      <button class="back-btn" id="go-home-btn">← Back to Home</button>
     </div>
   </div>
 
-  <!-- VOICE (shown only in voice mode) -->
-  <div class="voice-area" id="voice-area" style="display:none">
-    <div class="voice-visual">
-      <div class="voice-ring vr1"></div>
-      <div class="voice-ring vr2"></div>
-      <div class="voice-avatar">👤</div>
-    </div>
-    <p class="voice-label">Voice connected</p>
-    <div class="voice-controls">
-      <button class="vc-btn" id="voice-toggle-mic" title="Toggle Mic">🎙️</button>
-    </div>
-  </div>
+  <!-- FLOATING REACTION -->
+  <div class="float-reaction" id="float-reaction"></div>
 
-  <!-- MESSAGES -->
-  <div class="messages-area" id="messages-area">
-    <div class="system-msg" id="welcome-msg">You matched! Say something 👋</div>
-  </div>
-
-  <!-- REACTIONS BAR -->
-  <div class="reactions-bar">
-    <button class="reaction-btn" data-emoji="🔥">🔥</button>
-    <button class="reaction-btn" data-emoji="😂">😂</button>
-    <button class="reaction-btn" data-emoji="👏">👏</button>
-    <button class="reaction-btn" data-emoji="❤️">❤️</button>
-    <button class="reaction-btn" data-emoji="💀">💀</button>
-  </div>
-
-  <!-- INPUT -->
-  <div class="chat-input-area" id="chat-input-area">
-    <div class="typing-indicator" id="typing-indicator" style="display:none">
-      <span></span><span></span><span></span>
-    </div>
-    <div class="input-row">
-      <input
-        type="text"
-        id="message-input"
-        placeholder="Type something..."
-        maxlength="500"
-        autocomplete="off"
-      />
-      <button class="send-btn" id="send-btn">↑</button>
-    </div>
-  </div>
-</div>
-
-<!-- DISCONNECTED SCREEN -->
-<div id="disconnected-screen" class="screen">
-  <div class="disc-inner">
-    <div class="disc-emoji">👻</div>
-    <h3 id="disc-title">They left the chat</h3>
-    <p id="disc-sub">The stranger has disconnected.</p>
-    <button class="start-btn" id="find-new-btn">Find Someone New →</button>
-    <button class="back-btn" id="go-home-btn">← Back to Home</button>
-  </div>
-</div>
-
-<!-- FLOATING REACTION -->
-<div class="float-reaction" id="float-reaction"></div>
-
-<script src="/socket.io/socket.io.js"></script>
-<script src="js/webrtc.js"></script>
-<script src="js/chat.js"></script>
-<!-- AGE VERIFICATION POPUP -->
-<style>
-  .age-popup-overlay {
-    position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(8,8,8,0.9);
-    backdrop-filter: blur(8px);
-    z-index: 10000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.3s ease;
-  }
-  .age-popup-overlay.show {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .age-popup-content {
-    background: #111111;
-    border: 1px solid #222222;
-    padding: 40px;
-    border-radius: 24px;
-    max-width: 400px;
-    text-align: center;
-    transform: translateY(20px);
-    transition: transform 0.3s ease;
-    font-family: 'DM Sans', sans-serif;
-  }
-  .age-popup-overlay.show .age-popup-content {
-    transform: translateY(0);
-  }
-  .age-popup-title {
-    font-family: 'Syne', sans-serif;
-    font-size: 24px;
-    font-weight: 700;
-    margin-bottom: 16px;
-    color: #F5F5F0;
-  }
-  .age-popup-text {
-    font-size: 15px;
-    color: #888880;
-    margin-bottom: 32px;
-    line-height: 1.5;
-  }
-  .age-popup-buttons {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .btn-popup-confirm {
-    background: #CAFF00;
-    color: #080808;
-    border: none;
-    padding: 16px 36px;
-    border-radius: 100px;
-    font-family: 'Syne', sans-serif;
-    font-weight: 700;
-    font-size: 16px;
-    cursor: pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-    width: 100%;
-    display: flex;
-    justify-content: center;
-  }
-  .btn-popup-confirm:hover {
-    transform: scale(1.04);
-    box-shadow: 0 0 36px rgba(202,255,0,0.45);
-  }
-  .btn-popup-exit {
-    background: transparent;
-    color: #F5F5F0;
-    border: 1px solid #222222;
-    padding: 16px 36px;
-    border-radius: 100px;
-    font-family: 'Syne', sans-serif;
-    font-weight: 700;
-    font-size: 16px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    width: 100%;
-    display: flex;
-    justify-content: center;
-  }
-  .btn-popup-exit:hover {
-    border-color: rgba(255,255,255,0.25);
-    background: rgba(255,255,255,0.05);
-  }
-</style>
-
-<div id="age-popup" class="age-popup-overlay">
-  <div class="age-popup-content">
-    <h2 class="age-popup-title">Age Verification</h2>
-    <p class="age-popup-text">You must be 16 years or older to use this app. Do you confirm?</p>
-    <div class="age-popup-buttons">
-      <button class="btn-popup-confirm" onclick="confirmAge()">Yes, I am 16+</button>
-      <button class="btn-popup-exit" onclick="exitApp()">Exit</button>
-    </div>
-  </div>
-</div>
-
-<script>
-  document.addEventListener('DOMContentLoaded', () => {
-    if (!localStorage.getItem('vybe_age_confirmed')) {
-      document.getElementById('age-popup').classList.add('show');
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="js/webrtc.js"></script>
+  <script src="js/chat.js"></script>
+  <!-- AGE VERIFICATION POPUP -->
+  <style>
+    .age-popup-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(8, 8, 8, 0.9);
+      backdrop-filter: blur(8px);
+      z-index: 10000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
     }
-  });
 
-  function confirmAge() {
-    localStorage.setItem('vybe_age_confirmed', 'true');
-    document.getElementById('age-popup').classList.remove('show');
-  }
+    .age-popup-overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
 
-  function exitApp() {
-    window.location.href = 'https://google.com';
-  }
-</script>
+    .age-popup-content {
+      background: #111111;
+      border: 1px solid #222222;
+      padding: 40px;
+      border-radius: 24px;
+      max-width: 400px;
+      text-align: center;
+      transform: translateY(20px);
+      transition: transform 0.3s ease;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .age-popup-overlay.show .age-popup-content {
+      transform: translateY(0);
+    }
+
+    .age-popup-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      color: #F5F5F0;
+    }
+
+    .age-popup-text {
+      font-size: 15px;
+      color: #888880;
+      margin-bottom: 32px;
+      line-height: 1.5;
+    }
+
+    .age-popup-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .btn-popup-confirm {
+      background: #CAFF00;
+      color: #080808;
+      border: none;
+      padding: 16px 36px;
+      border-radius: 100px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 16px;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+
+    .btn-popup-confirm:hover {
+      transform: scale(1.04);
+      box-shadow: 0 0 36px rgba(202, 255, 0, 0.45);
+    }
+
+    .btn-popup-exit {
+      background: transparent;
+      color: #F5F5F0;
+      border: 1px solid #222222;
+      padding: 16px 36px;
+      border-radius: 100px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+
+    .btn-popup-exit:hover {
+      border-color: rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.05);
+    }
+  </style>
+
+  <div id="age-popup" class="age-popup-overlay">
+    <div class="age-popup-content">
+      <h2 class="age-popup-title">Age Verification</h2>
+      <p class="age-popup-text">You must be 16 years or older to use this app. Do you confirm?</p>
+      <div class="age-popup-buttons">
+        <button class="btn-popup-confirm" onclick="confirmAge()">Yes, I am 16+</button>
+        <button class="btn-popup-exit" onclick="exitApp()">Exit</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!localStorage.getItem('vybe_age_confirmed')) {
+        document.getElementById('age-popup').classList.add('show');
+      }
+    });
+
+    function confirmAge() {
+      localStorage.setItem('vybe_age_confirmed', 'true');
+      document.getElementById('age-popup').classList.remove('show');
+    }
+
+    function exitApp() {
+      window.location.href = 'https://google.com';
+    }
+  </script>
 </body>
+
 </html>
