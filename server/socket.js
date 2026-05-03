@@ -2,6 +2,7 @@
 
 const { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms } = require('./matchmaking');
 const { isBanned, checkMessage, reportUser } = require('./moderation');
+const { registerUsername, regenerateUsername, releaseUsername, getUsername } = require('./username');
 
 module.exports = function setupSockets(io) {
 
@@ -12,6 +13,24 @@ module.exports = function setupSockets(io) {
     // Prevent socket errors from crashing the server
     socket.on('error', (err) => {
       console.error(`Socket error for ${socket.id}:`, err);
+    });
+
+    // ─── USERNAME ──────────────────────────────────────────────────
+
+    // Client sends stored username from localStorage (or null if first visit)
+    // { storedUsername: string|null, mood: string|null }
+    socket.on('register_username', ({ storedUsername, mood } = {}) => {
+      const name = registerUsername(socket.id, storedUsername, mood);
+      socket.emit('username_assigned', { username: name });
+      console.log(`🏷️  Username assigned: ${name} → ${socket.id}`);
+    });
+
+    // Client requests a new username (Regenerate button)
+    // { mood: string|null }
+    socket.on('regenerate_username', ({ mood } = {}) => {
+      const name = regenerateUsername(socket.id, mood);
+      socket.emit('username_assigned', { username: name });
+      console.log(`🔄 Username regenerated: ${name} → ${socket.id}`);
     });
 
     // ─── MATCHMAKING ─────────────────────────────────────────────
@@ -36,6 +55,10 @@ module.exports = function setupSockets(io) {
         // Match found — notify both users
         const { roomId, partnerId, partnerAnon } = result;
 
+        // Resolve both usernames to include in match_found
+        const myUsername      = getUsername(socket.id);
+        const partnerUsername = getUsername(partnerId);
+
         // Join the socket room
         socket.join(roomId);
         io.sockets.sockets.get(partnerId)?.join(roomId);
@@ -46,7 +69,9 @@ module.exports = function setupSockets(io) {
           mood,
           mode,
           isInitiator: false, // partner is initiator for WebRTC
-          partnerAnonymous: partnerAnon
+          partnerAnonymous: partnerAnon,
+          yourUsername: myUsername,
+          partnerUsername
         });
 
         io.to(partnerId).emit('match_found', {
@@ -54,10 +79,12 @@ module.exports = function setupSockets(io) {
           mood,
           mode,
           isInitiator: true, // this user starts the WebRTC offer
-          partnerAnonymous: anonymous
+          partnerAnonymous: anonymous,
+          yourUsername: partnerUsername,
+          partnerUsername: myUsername
         });
 
-        console.log(`🎉 Match! Room: ${roomId} | ${socket.id} ↔ ${partnerId}`);
+        console.log(`🎉 Match! Room: ${roomId} | ${socket.id} (${myUsername}) ↔ ${partnerId} (${partnerUsername})`);
       } else {
         // Waiting for a match
         socket.emit('waiting', { mood, mode });
@@ -169,6 +196,9 @@ module.exports = function setupSockets(io) {
 
     socket.on('disconnect', () => {
       console.log(`❌ User disconnected: ${socket.id}`);
+
+      // Free the username back into the pool
+      releaseUsername(socket.id);
 
       // Remove from queue if waiting
       removeFromQueue(socket.id);

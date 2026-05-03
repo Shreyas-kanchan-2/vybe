@@ -8,6 +8,15 @@ let isAnonymous = true;
 let peer = null;
 let typingTimer = null;
 
+// ─── USERNAME INIT ──────────────────────────────────────────────────
+socket.on('connect', () => {
+  VybeUsername.initUsername(socket, currentMood);
+});
+
+socket.on('username_assigned', ({ username }) => {
+  VybeUsername.onUsernameAssigned(username);
+});
+
 // ─── SCREEN MANAGEMENT ────────────────────────────────────────────
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -27,6 +36,7 @@ document.getElementById('mood-grid').addEventListener('click', (e) => {
   document.querySelectorAll('.mood-pill').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   currentMood = btn.dataset.mood;
+  VybeUsername.setMood(currentMood); // keep username module in sync
 });
 
 // Mode selection
@@ -75,7 +85,7 @@ socket.on('search_cancelled', () => {
   showScreen('setup-screen');
 });
 
-socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonymous }) => {
+socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonymous, yourUsername, partnerUsername }) => {
   currentRoom = roomId;
   currentMode = mode;
 
@@ -84,6 +94,9 @@ socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonym
   document.getElementById('chat-mood-tag').textContent = moodLabel;
   document.getElementById('mode-indicator').textContent =
     mode === 'text' ? '💬 Text' : mode === 'voice' ? '🎙️ Voice' : '📹 Video';
+
+  // Show partner username in topbar
+  VybeUsername.renderPartnerUsername(partnerUsername, partnerAnonymous);
 
   // Show correct media area
   document.getElementById('video-area').style.display = mode === 'video' ? 'block' : 'none';
