@@ -59,113 +59,10 @@ body {
 .logo-sm { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800; }
 .logo-sm span { color: var(--acid); }
 
-/* ── USERNAME CHIP ── */
-.username-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.username-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  background: rgba(202, 255, 0, 0.07);
-  border: 1px solid rgba(202, 255, 0, 0.22);
-  border-radius: 100px;
-  font-family: 'DM Sans', sans-serif;
-  flex: 1;
-}
-
-.username-chip-label {
-  font-size: 10px;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.username-chip-name {
-  font-family: 'Syne', sans-serif;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--acid);
-  transition: opacity 0.15s ease, transform 0.15s ease;
-}
-
-/* Animate name change — out phase (added by JS) */
-.username-chip-name.name-updating {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-
-/* Animate name change — in phase (added by JS, removed after 400ms) */
-.username-chip-name.name-updated {
-  animation: nameSlideIn 0.3s ease forwards;
-}
-
+/* ── NAME SLIDE-IN animation (shared) ── */
 @keyframes nameSlideIn {
   from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0);   }
-}
-
-/* Regenerate button */
-.username-regen-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--muted);
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: border-color 0.2s, color 0.2s, transform 0.2s;
-}
-
-.username-regen-btn:hover {
-  border-color: var(--acid);
-  color: var(--acid);
-}
-
-/* Spin class added by JS for 600ms on click */
-.username-regen-btn.spinning {
-  animation: regenSpin 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-@keyframes regenSpin {
-  from { transform: rotate(0deg);   }
-  to   { transform: rotate(360deg); }
-}
-
-/* ── PARTNER NAME (chat topbar) ── */
-.partner-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 11px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border);
-  border-radius: 100px;
-  font-family: 'Syne', sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--white);
-  letter-spacing: 0.3px;
-  animation: nameSlideIn 0.3s ease;
-}
-
-.partner-name::before {
-  content: '👤';
-  font-size: 10px;
-}
-
-.partner-name.is-anon::before {
-  content: '👻';
 }
 
 .setup-sub { font-size: 15px; color: var(--muted); margin-top: -16px; font-weight: 300; }
@@ -338,15 +235,36 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 20px;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--border);
-  background: rgba(8,8,8,0.95);
+  background: rgba(8,8,8,0.97);
   backdrop-filter: blur(8px);
   flex-shrink: 0;
 }
 
-.topbar-left { display: flex; align-items: center; gap: 12px; }
-.topbar-right { display: flex; align-items: center; gap: 10px; }
+/* Left side: "You are NeonSoul_42" */
+.topbar-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topbar-you-label {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-family: 'DM Sans', sans-serif;
+}
+
+.topbar-username {
+  font-family: 'Syne', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--acid);
+  animation: nameSlideIn 0.4s ease;
+  letter-spacing: -0.3px;
+}
 
 .chat-mood {
   font-size: 12px;
@@ -665,11 +583,10 @@ body {
 }
 
 @media (max-width: 430px) {
-  .chat-topbar { padding: 10px 12px; }
-  .topbar-left { gap: 8px; }
-  .topbar-right { gap: 6px; }
-  .chat-mood, .mode-indicator, .skip-btn { font-size: 11px; padding: 6px 10px; }
-  .logo-sm { font-size: 14px; }
+  .chat-topbar { padding: 10px 14px; }
+  .topbar-you-label { font-size: 10px; letter-spacing: 1px; }
+  .topbar-username { font-size: 13px; }
+  .skip-btn { font-size: 11px; padding: 6px 12px; }
   .setup-inner { padding: 20px 16px; }
   .setup-inner h2 { font-size: 24px; }
   .mood-pill, .mode-pill { padding: 8px 14px; font-size: 13px; }
@@ -678,10 +595,4 @@ body {
   #message-input { font-size: 14px; padding: 12px 16px; }
   .send-btn { width: 40px; height: 40px; font-size: 18px; }
   .typing-indicator { height: 24px; }
-  /* Username chip mobile tweaks */
-  .username-chip-name { font-size: 13px; }
-  .username-chip { padding: 7px 12px; }
-  .username-regen-btn { width: 30px; height: 30px; font-size: 16px; }
-  /* Hide partner name on very small screens if topbar gets crowded */
-  .partner-name { display: none; }
 }

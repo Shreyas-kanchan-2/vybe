@@ -10,20 +10,31 @@ let _currentMood     = null;
 // ─── PUBLIC API ──────────────────────────────────────────────────────────────
 
 /**
- * Initialise the username system.
- * Called once after the socket is ready.
- * @param {Socket} socket — the live socket.io instance
- * @param {string|null} mood — current mood selection
+ * Store the socket reference and mood without emitting anything.
+ * Called once when the socket connects so the module has a handle.
+ * Username registration is deferred until the user clicks Start.
+ * @param {Socket} socket
+ * @param {string|null} mood
  */
-function initUsername(socket, mood = null) {
+function attachSocket(socket, mood = null) {
   _socket      = socket;
   _currentMood = mood;
+}
+
+/**
+ * Register (or re-register) the username with the server.
+ * Call this when the user clicks "Start Chatting" — not on page load.
+ * Sends the stored username from localStorage if one exists.
+ * @param {string|null} mood — mood at the time of starting
+ */
+function requestUsername(mood = null) {
+  if (!_socket) return;
+  _currentMood = mood || _currentMood;
 
   const stored = localStorage.getItem(STORAGE_KEY) || null;
-
-  socket.emit('register_username', {
+  _socket.emit('register_username', {
     storedUsername: stored,
-    mood
+    mood: _currentMood
   });
 }
 
@@ -36,30 +47,25 @@ function setMood(mood) {
 }
 
 /**
- * Request a brand-new unique username from the server.
- * Triggers the regenerate button spin animation automatically.
- */
-function triggerRegenerate() {
-  if (!_socket) return;
-  _socket.emit('regenerate_username', { mood: _currentMood });
-
-  // Spin the regen button for feedback
-  const btn = document.getElementById('regen-btn');
-  if (btn) {
-    btn.classList.add('spinning');
-    setTimeout(() => btn.classList.remove('spinning'), 600);
-  }
-}
-
-/**
  * Called when the server emits 'username_assigned'.
- * Persists to localStorage and updates all UI surfaces.
+ * Persists to localStorage — does NOT render yet (rendering happens on match_found).
  * @param {string} username
  */
 function onUsernameAssigned(username) {
   _currentUsername = username;
   localStorage.setItem(STORAGE_KEY, username);
-  _renderUsername(username);
+}
+
+/**
+ * Render the username in the chat topbar.
+ * Called from chat.js once the chat screen opens (match_found).
+ * @param {string} username
+ */
+function renderMyUsername(username) {
+  const el = document.getElementById('my-username');
+  if (!el) return;
+  el.textContent = username || _currentUsername || '';
+  el.parentElement.classList.add('name-visible');
 }
 
 /**
@@ -70,52 +76,12 @@ function getCurrentUsername() {
   return _currentUsername;
 }
 
-// ─── RENDERING ───────────────────────────────────────────────────────────────
-
-/**
- * Update all username display elements in the DOM.
- * @param {string} username
- */
-function _renderUsername(username) {
-  const nameEl = document.getElementById('my-username');
-  if (!nameEl) return;
-
-  // Animate out → update → animate in
-  nameEl.classList.add('name-updating');
-  setTimeout(() => {
-    nameEl.textContent = username;
-    nameEl.classList.remove('name-updating');
-    nameEl.classList.add('name-updated');
-    setTimeout(() => nameEl.classList.remove('name-updated'), 400);
-  }, 150);
-}
-
-/**
- * Display the partner's username in the chat topbar.
- * @param {string|null} partnerUsername
- * @param {boolean} partnerAnonymous
- */
-function renderPartnerUsername(partnerUsername, partnerAnonymous) {
-  const el = document.getElementById('partner-name');
-  if (!el) return;
-
-  if (partnerAnonymous || !partnerUsername) {
-    el.textContent = '👻 Anonymous';
-    el.classList.add('is-anon');
-  } else {
-    el.textContent = partnerUsername;
-    el.classList.remove('is-anon');
-  }
-
-  el.style.display = 'inline-flex';
-}
-
 // ─── EXPORTS (browser global) ─────────────────────────────────────────────────
 window.VybeUsername = {
-  initUsername,
+  attachSocket,
+  requestUsername,
   setMood,
-  triggerRegenerate,
   onUsernameAssigned,
-  getCurrentUsername,
-  renderPartnerUsername
+  renderMyUsername,
+  getCurrentUsername
 };

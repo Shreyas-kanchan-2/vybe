@@ -13,23 +13,10 @@
 </head>
 
 <body>
-
   <!-- SETUP SCREEN -->
   <div id="setup-screen" class="screen active">
     <div class="setup-inner">
       <div class="logo">VY<span>BE</span></div>
-
-      <!-- USERNAME CHIP -->
-      <div class="username-row">
-        <div class="username-chip">
-          <span class="username-chip-label">you are</span>
-          <span id="my-username" class="username-chip-name">loading...</span>
-        </div>
-        <button class="username-regen-btn" id="regen-btn" onclick="VybeUsername.triggerRegenerate()" title="Get a new name">
-          &#8635;
-        </button>
-      </div>
-
       <h2>What's your vibe?</h2>
       <p class="setup-sub">Pick your mood and how you want to connect</p>
 
@@ -89,16 +76,11 @@
 
     <!-- TOP BAR -->
     <div class="chat-topbar">
-      <div class="topbar-left">
-        <div class="logo-sm">VY<span>BE</span></div>
-        <div class="chat-mood" id="chat-mood-tag">🔥 Hype</div>
+      <div class="topbar-identity">
+        <span class="topbar-you-label">You are</span>
+        <span id="my-username" class="topbar-username">—</span>
       </div>
-      <div class="topbar-right">
-        <div class="partner-name" id="partner-name" style="display:none"></div>
-        <div class="mode-indicator" id="mode-indicator">💬 Text</div>
-        <div class="connection-dot" id="conn-dot"></div>
-        <button class="skip-btn" id="skip-btn">Skip →</button>
-      </div>
+      <button class="skip-btn" id="skip-btn">Skip →</button>
     </div>
 
     <!-- VIDEO (shown only in video mode) -->

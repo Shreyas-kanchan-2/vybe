@@ -8,11 +8,12 @@ let isAnonymous = true;
 let peer = null;
 let typingTimer = null;
 
-// ─── USERNAME INIT ──────────────────────────────────────────────────
+// ─── USERNAME — attach socket reference on connect (no registration yet) ──────
 socket.on('connect', () => {
-  VybeUsername.initUsername(socket, currentMood);
+  VybeUsername.attachSocket(socket, currentMood);
 });
 
+// Server confirms a username was assigned — store it silently (no UI yet)
 socket.on('username_assigned', ({ username }) => {
   VybeUsername.onUsernameAssigned(username);
 });
@@ -36,7 +37,7 @@ document.getElementById('mood-grid').addEventListener('click', (e) => {
   document.querySelectorAll('.mood-pill').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   currentMood = btn.dataset.mood;
-  VybeUsername.setMood(currentMood); // keep username module in sync
+  VybeUsername.setMood(currentMood);
 });
 
 // Mode selection
@@ -53,13 +54,16 @@ document.getElementById('anon-toggle').addEventListener('change', (e) => {
   isAnonymous = e.target.checked;
 });
 
-// Start button
+// Start button — register username NOW (first meaningful trigger)
 document.getElementById('start-btn').addEventListener('click', () => {
   const activeMood = document.querySelector('.mood-pill.active').dataset.mood;
   const activeMode = document.querySelector('.mode-pill.active').dataset.mode;
   isAnonymous = document.getElementById('anon-toggle').checked;
   currentMood = activeMood;
   currentMode = activeMode;
+
+  // Request username from server at this point (lazy, deferred from page load)
+  VybeUsername.requestUsername(currentMood);
 
   // Update searching screen
   document.getElementById('search-emoji').textContent = moodEmojis[currentMood] || '🔥';
@@ -85,28 +89,22 @@ socket.on('search_cancelled', () => {
   showScreen('setup-screen');
 });
 
-socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonymous, yourUsername, partnerUsername }) => {
+socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonymous, yourUsername }) => {
   currentRoom = roomId;
   currentMode = mode;
 
-  // Update chat UI labels
-  const moodLabel = `${moodEmojis[mood] || '🔥'} ${mood}`;
-  document.getElementById('chat-mood-tag').textContent = moodLabel;
-  document.getElementById('mode-indicator').textContent =
-    mode === 'text' ? '💬 Text' : mode === 'voice' ? '🎙️ Voice' : '📹 Video';
-
-  // Show partner username in topbar
-  VybeUsername.renderPartnerUsername(partnerUsername, partnerAnonymous);
+  // Render own username in the chat topbar (first time it appears in the UI)
+  VybeUsername.renderMyUsername(yourUsername);
 
   // Show correct media area
   document.getElementById('video-area').style.display = mode === 'video' ? 'block' : 'none';
   document.getElementById('voice-area').style.display = mode === 'voice' ? 'flex' : 'none';
   document.getElementById('chat-input-area').style.display = mode === 'text' ? 'block' : 'none';
 
-  // Clear messages
+  // Clear messages and add welcome
   const msgArea = document.getElementById('messages-area');
   msgArea.innerHTML = '';
-  addSystemMsg(`You matched! ${partnerAnonymous ? 'They\'re anonymous 👻' : 'Say something 👋'}`);
+  addSystemMsg('You matched! Say something 👋');
 
   showScreen('chat-screen');
 
@@ -171,7 +169,6 @@ socket.on('disconnect', () => {
   if (currentRoom) {
     handleDisconnect('Connection Lost', 'You were disconnected from the server.');
   } else {
-    // If searching or in setup, just return to setup
     cleanupPeer();
     currentRoom = null;
     showScreen('setup-screen');
@@ -317,7 +314,6 @@ function cleanupPeer() {
     peer.destroy();
     peer = null;
   }
-  // Clear video elements
   const rv = document.getElementById('remote-video');
   const lv = document.getElementById('local-video');
   if (rv) rv.srcObject = null;
