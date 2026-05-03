@@ -235,6 +235,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--border);
   background: rgba(8,8,8,0.97);
@@ -242,51 +243,54 @@ body {
   flex-shrink: 0;
 }
 
-/* Left side: "You are NeonSoul_42" */
-.topbar-identity {
+/* Left group: VYBE logo + username */
+.topbar-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
 }
 
-.topbar-you-label {
-  font-size: 11px;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  color: var(--muted);
-  font-family: 'DM Sans', sans-serif;
+.topbar-logo {
+  font-family: 'Syne', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--white);
+  flex-shrink: 0;
+  letter-spacing: -0.3px;
 }
+.topbar-logo span { color: var(--acid); }
 
 .topbar-username {
   font-family: 'Syne', sans-serif;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--acid);
+  letter-spacing: -0.2px;
   animation: nameSlideIn 0.4s ease;
-  letter-spacing: -0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.chat-mood {
+/* Centre: mode badge (e.g. "💬 Text") */
+.topbar-mode {
+  font-family: 'DM Sans', sans-serif;
   font-size: 12px;
-  padding: 5px 12px;
-  background: rgba(202,255,0,0.08);
-  border: 1px solid rgba(202,255,0,0.15);
-  border-radius: 100px;
+  font-weight: 500;
   color: var(--acid);
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border: 1px solid rgba(202,255,0,0.18);
+  border-radius: 100px;
+  background: rgba(202,255,0,0.06);
+  letter-spacing: 0.2px;
 }
 
-.mode-indicator {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.connection-dot {
-  width: 8px; height: 8px;
-  background: var(--acid);
-  border-radius: 50%;
-  animation: blink 2s ease infinite;
-}
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
 
 .skip-btn {
   background: transparent;
@@ -583,9 +587,10 @@ body {
 }
 
 @media (max-width: 430px) {
-  .chat-topbar { padding: 10px 14px; }
-  .topbar-you-label { font-size: 10px; letter-spacing: 1px; }
-  .topbar-username { font-size: 13px; }
+  .chat-topbar { padding: 10px 14px; gap: 6px; }
+  .topbar-logo { font-size: 14px; }
+  .topbar-username { font-size: 12px; max-width: 90px; }
+  .topbar-mode { font-size: 11px; padding: 3px 8px; }
   .skip-btn { font-size: 11px; padding: 6px 12px; }
   .setup-inner { padding: 20px 16px; }
   .setup-inner h2 { font-size: 24px; }

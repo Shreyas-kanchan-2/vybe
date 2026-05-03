@@ -96,6 +96,12 @@ socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonym
   // Render own username in the chat topbar (first time it appears in the UI)
   VybeUsername.renderMyUsername(yourUsername);
 
+  // Update mode indicator badge
+  const modeEl = document.getElementById('mode-indicator');
+  if (modeEl) {
+    modeEl.textContent = mode === 'text' ? '💬 Text' : mode === 'voice' ? '🎙️ Voice' : '📹 Video';
+  }
+
   // Show correct media area
   document.getElementById('video-area').style.display = mode === 'video' ? 'block' : 'none';
   document.getElementById('voice-area').style.display = mode === 'voice' ? 'flex' : 'none';
