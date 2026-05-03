@@ -3,6 +3,7 @@
 :root {
   --black: #080808;
   --acid: #CAFF00;
+  --primary: #CAFF00; /* alias for consistent reference */
   --coral: #FF4D6D;
   --blue: #00D4FF;
   --white: #F5F5F0;
@@ -11,6 +12,16 @@
   --border: #222222;
   --msg-out: #1a1a1a;
   --msg-in: #141414;
+  color-scheme: dark;
+}
+
+/* Wide-gamut (P3) displays render #CAFF00 significantly more neon.
+   Shift to a slightly cooler tone so mobile matches desktop perception. */
+@media (color-gamut: p3) {
+  :root {
+    --acid: #C8F500;
+    --primary: #C8F500;
+  }
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

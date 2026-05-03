@@ -5,6 +5,7 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
   <title>VYBE — Chat</title>
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap"
     rel="stylesheet">
@@ -155,6 +156,13 @@
   <script src="js/chat.js"></script>
   <!-- AGE VERIFICATION POPUP -->
   <style>
+    /* P3 wide-gamut override — mirrors the chat.css variable for consistency */
+    @media (color-gamut: p3) {
+      :root {
+        --acid: #C8F500;
+      }
+    }
+
     .age-popup-overlay {
       position: fixed;
       top: 0;
@@ -215,7 +223,7 @@
     }
 
     .btn-popup-confirm {
-      background: #CAFF00;
+      background: var(--acid, #CAFF00);
       color: #080808;
       border: none;
       padding: 16px 36px;

@@ -5,6 +5,7 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
   <title>VYBE — Match Your Mood</title>
   <link
     href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap"
@@ -13,12 +14,22 @@
     :root {
       --black: #080808;
       --acid: #CAFF00;
+      --primary: #CAFF00; /* alias for consistent reference */
       --coral: #FF4D6D;
       --blue: #00D4FF;
       --white: #F5F5F0;
       --muted: #888880;
       --card: #111111;
       --border: #222222;
+    }
+
+    /* Wide-gamut (P3) displays render #CAFF00 significantly more neon.
+       Shift to a slightly cooler tone so mobile matches desktop perception. */
+    @media (color-gamut: p3) {
+      :root {
+        --acid: #C8F500;
+        --primary: #C8F500;
+      }
     }
 
     *,
@@ -347,7 +358,8 @@
       display: block;
       color: transparent;
       -webkit-text-stroke: 1.5px var(--acid);
-      opacity: 0.9;
+      /* opacity removed — partial opacity caused inconsistent rendering
+         between sRGB desktop and wide-gamut mobile displays */
     }
 
     .hero-title .line-3 {

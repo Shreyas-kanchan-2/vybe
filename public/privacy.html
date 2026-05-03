@@ -5,6 +5,7 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
   <title>Privacy Policy — VYBE</title>
   <link
     href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap"
@@ -13,12 +14,20 @@
     :root {
       --black: #080808;
       --acid: #CAFF00;
+      --primary: #CAFF00;
       --coral: #FF4D6D;
       --blue: #00D4FF;
       --white: #F5F5F0;
       --muted: #888880;
       --card: #111111;
       --border: #222222;
+    }
+
+    @media (color-gamut: p3) {
+      :root {
+        --acid: #C8F500;
+        --primary: #C8F500;
+      }
     }
 
     *,
