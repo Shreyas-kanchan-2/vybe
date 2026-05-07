@@ -688,10 +688,17 @@ body {
   position: absolute;
   top: 50%;
   transform: translateY(-50%) scale(0);
-  left: -30px;
+  left: -28px;
   font-size: 18px;
   opacity: 0;
   transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+}
+
+/* Outgoing messages are right-aligned — icon goes on the right */
+.msg.out .msg-swipe-icon {
+  left: auto;
+  right: -28px;
 }
 
 .msg.swiping .msg-swipe-icon {
@@ -701,16 +708,16 @@ body {
 
 /* -- REACTIONS POPUP MENU -- */
 .reaction-menu {
-  position: absolute;
-  background: rgba(17, 17, 17, 0.95);
-  backdrop-filter: blur(10px);
+  position: fixed;
+  background: rgba(17, 17, 17, 0.97);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   padding: 6px 10px;
   border-radius: 100px;
   display: flex;
   gap: 8px;
-  z-index: 100;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  z-index: 9999;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.6);
   animation: nameSlideIn 0.2s ease;
 }
 

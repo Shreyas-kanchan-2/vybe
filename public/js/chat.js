@@ -368,6 +368,7 @@ showScreen('setup-screen');
 /* -- SWIPE TO REPLY LOGIC -- */
 let touchStartX = 0;
 let swipeMsgEl = null;
+let pressTimer = null; // shared: used by swipe touchstart & cleared in touchmove/end
 
 const messagesArea = document.getElementById('messages-area');
 const replyPreview = document.getElementById('reply-preview');
@@ -375,26 +376,43 @@ const replySender = document.getElementById('reply-preview-sender');
 const replyText = document.getElementById('reply-preview-text');
 const replyCancel = document.getElementById('reply-cancel-btn');
 
+// Single unified touchstart — handles both swipe tracking AND long-press for reactions
 messagesArea.addEventListener('touchstart', e => {
   const msg = e.target.closest('.msg');
   if (!msg) return;
   touchStartX = e.touches[0].clientX;
   swipeMsgEl = msg;
   msg.style.transition = 'none';
+  // Start long-press timer for reaction menu
+  pressTimer = setTimeout(() => {
+    swipeMsgEl = null; // cancel swipe if long press fires
+    openReactionMenu(e.touches[0].clientX, e.touches[0].clientY, msg.dataset.id);
+  }, 500);
 }, { passive: true });
 
 messagesArea.addEventListener('touchmove', e => {
+  clearTimeout(pressTimer);
   if (!swipeMsgEl) return;
   const currentX = e.touches[0].clientX;
   const diffX = currentX - touchStartX;
-  if (diffX > 0 && diffX < 100) {
-    swipeMsgEl.style.transform = `translateX(${diffX}px)`;
-    if (diffX > 40) swipeMsgEl.classList.add('swiping');
-    else swipeMsgEl.classList.remove('swiping');
+  const isOut = swipeMsgEl.classList.contains('out');
+  if (isOut) {
+    if (diffX < 0 && diffX > -100) {
+      swipeMsgEl.style.transform = `translateX(${diffX}px)`;
+      if (diffX < -40) swipeMsgEl.classList.add('swiping');
+      else swipeMsgEl.classList.remove('swiping');
+    }
+  } else {
+    if (diffX > 0 && diffX < 100) {
+      swipeMsgEl.style.transform = `translateX(${diffX}px)`;
+      if (diffX > 40) swipeMsgEl.classList.add('swiping');
+      else swipeMsgEl.classList.remove('swiping');
+    }
   }
 }, { passive: true });
 
 messagesArea.addEventListener('touchend', e => {
+  clearTimeout(pressTimer);
   if (!swipeMsgEl) return;
   const currentX = e.changedTouches[0].clientX;
   const diffX = currentX - touchStartX;
@@ -402,7 +420,10 @@ messagesArea.addEventListener('touchend', e => {
   swipeMsgEl.style.transform = 'translateX(0)';
   swipeMsgEl.classList.remove('swiping');
 
-  if (diffX > 50) {
+  const isOut = swipeMsgEl.classList.contains('out');
+  // Outgoing messages: swipe LEFT (diffX < -50); Incoming: swipe RIGHT (diffX > 50)
+  const triggered = isOut ? diffX < -50 : diffX > 50;
+  if (triggered) {
     initiateReply(swipeMsgEl);
   }
   swipeMsgEl = null;
@@ -422,10 +443,20 @@ messagesArea.addEventListener('mousedown', e => {
 window.addEventListener('mousemove', e => {
   if (!isMouseDown || !swipeMsgEl) return;
   const diffX = e.clientX - touchStartX;
-  if (diffX > 0 && diffX < 100) {
-    swipeMsgEl.style.transform = `translateX(${diffX}px)`;
-    if (diffX > 40) swipeMsgEl.classList.add('swiping');
-    else swipeMsgEl.classList.remove('swiping');
+  const isOut = swipeMsgEl.classList.contains('out');
+  // Outgoing: drag left; Incoming: drag right
+  if (isOut) {
+    if (diffX < 0 && diffX > -100) {
+      swipeMsgEl.style.transform = `translateX(${diffX}px)`;
+      if (diffX < -40) swipeMsgEl.classList.add('swiping');
+      else swipeMsgEl.classList.remove('swiping');
+    }
+  } else {
+    if (diffX > 0 && diffX < 100) {
+      swipeMsgEl.style.transform = `translateX(${diffX}px)`;
+      if (diffX > 40) swipeMsgEl.classList.add('swiping');
+      else swipeMsgEl.classList.remove('swiping');
+    }
   }
 });
 
@@ -436,7 +467,9 @@ window.addEventListener('mouseup', e => {
   swipeMsgEl.style.transform = 'translateX(0)';
   swipeMsgEl.classList.remove('swiping');
 
-  if (diffX > 50) {
+  const isOut = swipeMsgEl.classList.contains('out');
+  const triggered = isOut ? diffX < -50 : diffX > 50;
+  if (triggered) {
     initiateReply(swipeMsgEl);
   }
   isMouseDown = false;
@@ -476,17 +509,7 @@ replyCancel.addEventListener('click', cancelReply);
 const reactionMenu = document.getElementById('reaction-menu');
 let activeReactionMsgId = null;
 
-// Long press for mobile
-let pressTimer;
-messagesArea.addEventListener('touchstart', e => {
-  const msg = e.target.closest('.msg');
-  if (!msg) return;
-  pressTimer = setTimeout(() => {
-    openReactionMenu(e.touches[0].clientX, e.touches[0].clientY, msg.dataset.id);
-  }, 500);
-});
-messagesArea.addEventListener('touchend', () => clearTimeout(pressTimer));
-messagesArea.addEventListener('touchmove', () => clearTimeout(pressTimer));
+// Note: touchend/touchmove above already call clearTimeout(pressTimer)
 
 // Right click for desktop
 messagesArea.addEventListener('contextmenu', e => {
@@ -499,9 +522,14 @@ messagesArea.addEventListener('contextmenu', e => {
 function openReactionMenu(x, y, msgId) {
   if (!msgId) return;
   activeReactionMsgId = msgId;
+  // Show first so we can measure width, then position
   reactionMenu.style.display = 'flex';
-  reactionMenu.style.left = `${Math.min(x, window.innerWidth - reactionMenu.offsetWidth - 20)}px`;
-  reactionMenu.style.top = `${Math.max(y - 50, 60)}px`;
+  const menuW = reactionMenu.offsetWidth || 200;
+  const menuH = reactionMenu.offsetHeight || 48;
+  const safeX = Math.min(x, window.innerWidth - menuW - 12);
+  const safeY = Math.max(y - menuH - 8, 60);
+  reactionMenu.style.left = `${safeX}px`;
+  reactionMenu.style.top = `${safeY}px`;
 }
 
 // Click outside to close
