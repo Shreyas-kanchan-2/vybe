@@ -367,6 +367,8 @@ showScreen('setup-screen');
 
 /* -- SWIPE TO REPLY LOGIC -- */
 let touchStartX = 0;
+let touchStartY = 0;          // ← track Y so we can tell scroll from swipe
+let swipeAxis = null;          // 'h' | 'v' | null — locked after first move
 let swipeMsgEl = null;
 let pressTimer = null; // shared: used by swipe touchstart & cleared in touchmove/end
 
@@ -381,11 +383,14 @@ messagesArea.addEventListener('touchstart', e => {
   const msg = e.target.closest('.msg');
   if (!msg) return;
   touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+  swipeAxis = null;
   swipeMsgEl = msg;
   msg.style.transition = 'none';
   // Start long-press timer for reaction menu
   pressTimer = setTimeout(() => {
     swipeMsgEl = null; // cancel swipe if long press fires
+    // Capture coordinates at long-press fire time via closure
     openReactionMenu(e.touches[0].clientX, e.touches[0].clientY, msg.dataset.id);
   }, 500);
 }, { passive: true });
@@ -393,8 +398,34 @@ messagesArea.addEventListener('touchstart', e => {
 messagesArea.addEventListener('touchmove', e => {
   clearTimeout(pressTimer);
   if (!swipeMsgEl) return;
+
   const currentX = e.touches[0].clientX;
+  const currentY = e.touches[0].clientY;
   const diffX = currentX - touchStartX;
+  const diffY = currentY - touchStartY;
+
+  // Lock the scroll axis on the first significant movement
+  if (!swipeAxis) {
+    if (Math.abs(diffX) > Math.abs(diffY) + 4) {
+      swipeAxis = 'h'; // horizontal — swipe gesture
+    } else if (Math.abs(diffY) > Math.abs(diffX) + 4) {
+      swipeAxis = 'v'; // vertical — let the list scroll naturally
+    } else {
+      return; // not enough movement yet
+    }
+  }
+
+  // Vertical scroll wins — abort swipe completely
+  if (swipeAxis === 'v') {
+    swipeMsgEl.style.transform = 'translateX(0)';
+    swipeMsgEl.classList.remove('swiping');
+    swipeMsgEl = null;
+    return;
+  }
+
+  // Horizontal swipe — block page scroll so the bubble moves instead
+  e.preventDefault();
+
   const isOut = swipeMsgEl.classList.contains('out');
   if (isOut) {
     if (diffX < 0 && diffX > -100) {
@@ -409,7 +440,7 @@ messagesArea.addEventListener('touchmove', e => {
       else swipeMsgEl.classList.remove('swiping');
     }
   }
-}, { passive: true });
+}, { passive: false }); // ← must be non-passive to call preventDefault
 
 messagesArea.addEventListener('touchend', e => {
   clearTimeout(pressTimer);
@@ -427,6 +458,7 @@ messagesArea.addEventListener('touchend', e => {
     initiateReply(swipeMsgEl);
   }
   swipeMsgEl = null;
+  swipeAxis = null;
 });
 
 // Mouse support for swipe
@@ -532,24 +564,33 @@ function openReactionMenu(x, y, msgId) {
   reactionMenu.style.top = `${safeY}px`;
 }
 
-// Click outside to close
-document.addEventListener('click', e => {
+// Close reaction menu — handle both click (desktop) and touchstart (mobile)
+function closeReactionMenuOutside(e) {
   if (!e.target.closest('.reaction-menu') && reactionMenu.style.display === 'flex') {
     reactionMenu.style.display = 'none';
     activeReactionMsgId = null;
   }
-});
+}
+document.addEventListener('click', closeReactionMenuOutside);
+document.addEventListener('touchstart', closeReactionMenuOutside, { passive: true });
 
-// Select emoji from menu
+// Select emoji from menu — support both click and touchend for mobile
+function handleReactionPick(btn) {
+  if (!activeReactionMsgId || !currentRoom) return;
+  const emoji = btn.dataset.emoji;
+  socket.emit('send_reaction', { roomId: currentRoom, messageId: activeReactionMsgId, emoji });
+  addReactionToMessage(activeReactionMsgId, emoji);
+  showFloatingReaction(emoji);
+  reactionMenu.style.display = 'none';
+  activeReactionMsgId = null;
+}
+
 document.querySelectorAll('.rm-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    if (!activeReactionMsgId || !currentRoom) return;
-    const emoji = btn.dataset.emoji;
-    socket.emit('send_reaction', { roomId: currentRoom, messageId: activeReactionMsgId, emoji });
-    addReactionToMessage(activeReactionMsgId, emoji);
-    showFloatingReaction(emoji);
-    reactionMenu.style.display = 'none';
-    activeReactionMsgId = null;
+  btn.addEventListener('click', () => handleReactionPick(btn));
+  // touchend fires before the synthetic click on mobile — ensures instant response
+  btn.addEventListener('touchend', e => {
+    e.preventDefault(); // stop the ghost click that would re-close the menu
+    handleReactionPick(btn);
   });
 });
 
