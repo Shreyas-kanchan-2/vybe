@@ -141,8 +141,8 @@ socket.on('webrtc_ice', async ({ candidate }) => {
 });
 
 // Receiving a message
-socket.on('receive_message', ({ message, anonymous, timestamp }) => {
-  addMessage(message, 'in', anonymous, timestamp);
+socket.on('receive_message', ({ id, message, anonymous, timestamp, replyTo }) => {
+  addMessage(id, message, 'in', anonymous, timestamp, replyTo);
 });
 
 // Typing indicator
@@ -151,8 +151,8 @@ socket.on('partner_typing', ({ isTyping }) => {
 });
 
 // Reactions
-socket.on('receive_reaction', ({ emoji }) => {
-  showFloatingReaction(emoji);
+socket.on('receive_reaction', ({ messageId, emoji }) => {
+  addReactionToMessage(messageId, emoji);
 });
 
 // Partner skipped or disconnected
@@ -207,19 +207,25 @@ messageInput.addEventListener('input', () => {
 
 document.getElementById('send-btn').addEventListener('click', sendMessage);
 
+let currentReplyTo = null;
+
 function sendMessage() {
   const input = document.getElementById('message-input');
   const msg = input.value.trim();
   if (!msg || !currentRoom) return;
 
+  const id = Math.random().toString(36).substr(2, 9);
   socket.emit('send_message', {
     roomId: currentRoom,
     message: msg,
-    anonymous: isAnonymous
+    anonymous: isAnonymous,
+    id,
+    replyTo: currentReplyTo
   });
 
-  addMessage(msg, 'out', isAnonymous, Date.now());
+  addMessage(id, msg, 'out', isAnonymous, Date.now(), currentReplyTo);
   input.value = '';
+  cancelReply();
   socket.emit('typing', { roomId: currentRoom, isTyping: false });
   isTypingEmitted = false;
 }
@@ -282,15 +288,31 @@ document.getElementById('go-home-btn').addEventListener('click', () => {
 });
 
 // ─── HELPERS ──────────────────────────────────────────────────────
-function addMessage(text, direction, anonymous, timestamp) {
+function addMessage(id, text, direction, anonymous, timestamp, replyTo) {
   const area = document.getElementById('messages-area');
   const div = document.createElement('div');
   div.className = `msg ${direction}`;
+  if (id) div.dataset.id = id;
 
   const time = new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+  let replyHtml = '';
+  if (replyTo) {
+    replyHtml = `
+      <div class="msg-reply-box">
+        <div class="reply-sender">${escapeHtml(replyTo.sender)}</div>
+        <div class="reply-text">${escapeHtml(replyTo.text)}</div>
+      </div>
+    `;
+  }
+
   div.innerHTML = `
-    <div class="msg-bubble">${escapeHtml(text)}</div>
+    <div class="msg-swipe-icon">↩</div>
+    <div class="msg-bubble">
+      ${replyHtml}
+      ${escapeHtml(text)}
+      <div class="msg-reactions" id="reactions-${id}"></div>
+    </div>
     <div class="msg-time">${direction === 'in' ? (anonymous ? '👻' : '🙂') + ' ' : ''}${time}</div>
   `;
 
@@ -342,3 +364,183 @@ document.addEventListener('visibilitychange', () => {
 
 // ─── INIT ─────────────────────────────────────────────────────────
 showScreen('setup-screen');
+
+/* -- SWIPE TO REPLY LOGIC -- */
+let touchStartX = 0;
+let swipeMsgEl = null;
+
+const messagesArea = document.getElementById('messages-area');
+const replyPreview = document.getElementById('reply-preview');
+const replySender = document.getElementById('reply-preview-sender');
+const replyText = document.getElementById('reply-preview-text');
+const replyCancel = document.getElementById('reply-cancel-btn');
+
+messagesArea.addEventListener('touchstart', e => {
+  const msg = e.target.closest('.msg');
+  if (!msg) return;
+  touchStartX = e.touches[0].clientX;
+  swipeMsgEl = msg;
+  msg.style.transition = 'none';
+}, { passive: true });
+
+messagesArea.addEventListener('touchmove', e => {
+  if (!swipeMsgEl) return;
+  const currentX = e.touches[0].clientX;
+  const diffX = currentX - touchStartX;
+  if (diffX > 0 && diffX < 100) {
+    swipeMsgEl.style.transform = `translateX(${diffX}px)`;
+    if (diffX > 40) swipeMsgEl.classList.add('swiping');
+    else swipeMsgEl.classList.remove('swiping');
+  }
+}, { passive: true });
+
+messagesArea.addEventListener('touchend', e => {
+  if (!swipeMsgEl) return;
+  const currentX = e.changedTouches[0].clientX;
+  const diffX = currentX - touchStartX;
+  swipeMsgEl.style.transition = 'transform 0.2s cubic-bezier(0.1, 0.7, 0.1, 1)';
+  swipeMsgEl.style.transform = 'translateX(0)';
+  swipeMsgEl.classList.remove('swiping');
+
+  if (diffX > 50) {
+    initiateReply(swipeMsgEl);
+  }
+  swipeMsgEl = null;
+});
+
+// Mouse support for swipe
+let isMouseDown = false;
+messagesArea.addEventListener('mousedown', e => {
+  const msg = e.target.closest('.msg');
+  if (!msg) return;
+  isMouseDown = true;
+  touchStartX = e.clientX;
+  swipeMsgEl = msg;
+  msg.style.transition = 'none';
+});
+
+window.addEventListener('mousemove', e => {
+  if (!isMouseDown || !swipeMsgEl) return;
+  const diffX = e.clientX - touchStartX;
+  if (diffX > 0 && diffX < 100) {
+    swipeMsgEl.style.transform = `translateX(${diffX}px)`;
+    if (diffX > 40) swipeMsgEl.classList.add('swiping');
+    else swipeMsgEl.classList.remove('swiping');
+  }
+});
+
+window.addEventListener('mouseup', e => {
+  if (!isMouseDown || !swipeMsgEl) return;
+  const diffX = e.clientX - touchStartX;
+  swipeMsgEl.style.transition = 'transform 0.2s cubic-bezier(0.1, 0.7, 0.1, 1)';
+  swipeMsgEl.style.transform = 'translateX(0)';
+  swipeMsgEl.classList.remove('swiping');
+
+  if (diffX > 50) {
+    initiateReply(swipeMsgEl);
+  }
+  isMouseDown = false;
+  swipeMsgEl = null;
+});
+
+function initiateReply(msgEl) {
+  const id = msgEl.dataset.id;
+  if (!id) return;
+  const isOut = msgEl.classList.contains('out');
+  const textEl = msgEl.querySelector('.msg-bubble');
+
+  const clone = textEl.cloneNode(true);
+  const existingReply = clone.querySelector('.msg-reply-box');
+  if (existingReply) existingReply.remove();
+  const reactions = clone.querySelector('.msg-reactions');
+  if (reactions) reactions.remove();
+
+  const text = clone.textContent.trim();
+  const sender = isOut ? 'You' : 'Stranger';
+
+  currentReplyTo = { id, text, sender };
+  replySender.textContent = sender;
+  replyText.textContent = text;
+  replyPreview.style.display = 'flex';
+  document.getElementById('message-input').focus();
+}
+
+function cancelReply() {
+  currentReplyTo = null;
+  replyPreview.style.display = 'none';
+}
+
+replyCancel.addEventListener('click', cancelReply);
+
+/* -- REACTIONS LOGIC -- */
+const reactionMenu = document.getElementById('reaction-menu');
+let activeReactionMsgId = null;
+
+// Long press for mobile
+let pressTimer;
+messagesArea.addEventListener('touchstart', e => {
+  const msg = e.target.closest('.msg');
+  if (!msg) return;
+  pressTimer = setTimeout(() => {
+    openReactionMenu(e.touches[0].clientX, e.touches[0].clientY, msg.dataset.id);
+  }, 500);
+});
+messagesArea.addEventListener('touchend', () => clearTimeout(pressTimer));
+messagesArea.addEventListener('touchmove', () => clearTimeout(pressTimer));
+
+// Right click for desktop
+messagesArea.addEventListener('contextmenu', e => {
+  const msg = e.target.closest('.msg');
+  if (!msg) return;
+  e.preventDefault();
+  openReactionMenu(e.clientX, e.clientY, msg.dataset.id);
+});
+
+function openReactionMenu(x, y, msgId) {
+  if (!msgId) return;
+  activeReactionMsgId = msgId;
+  reactionMenu.style.display = 'flex';
+  reactionMenu.style.left = `${Math.min(x, window.innerWidth - reactionMenu.offsetWidth - 20)}px`;
+  reactionMenu.style.top = `${Math.max(y - 50, 60)}px`;
+}
+
+// Click outside to close
+document.addEventListener('click', e => {
+  if (!e.target.closest('.reaction-menu') && reactionMenu.style.display === 'flex') {
+    reactionMenu.style.display = 'none';
+    activeReactionMsgId = null;
+  }
+});
+
+// Select emoji from menu
+document.querySelectorAll('.rm-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!activeReactionMsgId || !currentRoom) return;
+    const emoji = btn.dataset.emoji;
+    socket.emit('send_reaction', { roomId: currentRoom, messageId: activeReactionMsgId, emoji });
+    addReactionToMessage(activeReactionMsgId, emoji);
+    showFloatingReaction(emoji);
+    reactionMenu.style.display = 'none';
+    activeReactionMsgId = null;
+  });
+});
+
+function addReactionToMessage(msgId, emoji) {
+  if (!msgId) return;
+  const reactionsContainer = document.getElementById(`reactions-${msgId}`);
+  if (!reactionsContainer) return;
+
+  const existingBadge = Array.from(reactionsContainer.children).find(el => el.dataset.emoji === emoji);
+  if (existingBadge) {
+    const countSpan = existingBadge.querySelector('span');
+    let count = parseInt(countSpan.textContent) || 1;
+    countSpan.textContent = count + 1;
+  } else {
+    const badge = document.createElement('div');
+    badge.className = 'msg-reaction-badge';
+    badge.dataset.emoji = emoji;
+    badge.innerHTML = `${emoji} <span>1</span>`;
+    reactionsContainer.appendChild(badge);
+  }
+}
+

@@ -101,8 +101,8 @@ module.exports = function setupSockets(io) {
 
     // ─── TEXT CHAT ────────────────────────────────────────────────
 
-    // Client sends: { roomId, message, anonymous }
-    socket.on('send_message', ({ roomId, message, anonymous }) => {
+    // Client sends: { roomId, message, anonymous, id, replyTo }
+    socket.on('send_message', ({ roomId, message, anonymous, id, replyTo }) => {
       if (!message || message.trim().length === 0) return;
       if (message.length > 500) return; // limit message size
 
@@ -118,10 +118,12 @@ module.exports = function setupSockets(io) {
       }
 
       const data = {
+        id,
         message: message.trim(),
         senderId: socket.id,
         anonymous,
-        timestamp: Date.now()
+        timestamp: Date.now(),
+        replyTo
       };
 
       // Send to everyone in room except sender
@@ -152,8 +154,8 @@ module.exports = function setupSockets(io) {
 
     // ─── REACTIONS ───────────────────────────────────────────────
 
-    socket.on('send_reaction', ({ roomId, emoji }) => {
-      socket.to(roomId).emit('receive_reaction', { emoji, senderId: socket.id });
+    socket.on('send_reaction', ({ roomId, messageId, emoji }) => {
+      socket.to(roomId).emit('receive_reaction', { messageId, emoji, senderId: socket.id });
     });
 
     // ─── SKIP / NEXT ─────────────────────────────────────────────
