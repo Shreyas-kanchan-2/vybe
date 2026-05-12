@@ -296,10 +296,13 @@ function addMessage(id, text, direction, anonymous, timestamp, replyTo) {
 
   const time = new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+  // ── Build quoted-reply block HTML ──────────────────────────────────────
   let replyHtml = '';
   if (replyTo) {
+    // Store replyToId as data attribute for click-to-scroll
     replyHtml = `
-      <div class="msg-reply-box">
+      <div class="msg-reply-box" data-reply-target="${escapeHtml(replyTo.id || '')}"
+           title="Jump to original message">
         <div class="reply-sender">${escapeHtml(replyTo.sender)}</div>
         <div class="reply-text">${escapeHtml(replyTo.text)}</div>
       </div>
@@ -307,18 +310,47 @@ function addMessage(id, text, direction, anonymous, timestamp, replyTo) {
   }
 
   div.innerHTML = `
-    <div class="msg-swipe-icon">↩</div>
+    <div class="msg-swipe-icon" aria-hidden="true">↩</div>
+    <button class="msg-reply-btn" aria-label="Reply to message" title="Reply (R)">↩</button>
     <div class="msg-bubble">
       ${replyHtml}
-      ${escapeHtml(text)}
+      <span class="msg-text">${escapeHtml(text)}</span>
       <div class="msg-reactions" id="reactions-${id}"></div>
     </div>
     <div class="msg-time">${direction === 'in' ? (anonymous ? '👻' : '🙂') + ' ' : ''}${time}</div>
   `;
 
+  // ── Click-to-scroll on quoted reply block ───────────────────────────────
+  const replyBox = div.querySelector('.msg-reply-box');
+  if (replyBox) {
+    replyBox.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetId = replyBox.dataset.replyTarget;
+      if (!targetId) return;
+      const targetEl = area.querySelector(`[data-id="${targetId}"]`);
+      if (!targetEl) return;
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Flash highlight on the original message
+      targetEl.classList.remove('msg-highlighted');
+      void targetEl.offsetWidth; // reflow to restart animation
+      targetEl.classList.add('msg-highlighted');
+      setTimeout(() => targetEl.classList.remove('msg-highlighted'), 1500);
+    });
+  }
+
+  // ── Desktop hover reply button click ────────────────────────────────────
+  const replyBtn = div.querySelector('.msg-reply-btn');
+  if (replyBtn) {
+    replyBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      initiateReply(div);
+    });
+  }
+
   area.appendChild(div);
   area.scrollTop = area.scrollHeight;
 }
+
 
 function addSystemMsg(text) {
   const area = document.getElementById('messages-area');
@@ -365,103 +397,205 @@ document.addEventListener('visibilitychange', () => {
 // ─── INIT ─────────────────────────────────────────────────────────
 showScreen('setup-screen');
 
-/* -- SWIPE TO REPLY LOGIC -- */
-let touchStartX = 0;
-let swipeMsgEl = null;
-
+// ─── SWIPE-TO-REPLY SYSTEM ────────────────────────────────────────────────────
 const messagesArea = document.getElementById('messages-area');
+//
+
+// Uses PointerEvents for unified touch + mouse support.
+// Strategy:
+//   - incoming (.msg.in)  → swipe RIGHT  (+x)
+//   - outgoing (.msg.out) → swipe LEFT   (-x)
+// Threshold: 60px to trigger reply. Elastic rubber-band beyond 80px.
+// On touch: if vertical delta > horizontal, hand back to scroll.
+
+/** Config */
+const REPLY_THRESHOLD     = 60;   // px to trigger reply
+const DRAG_MAX            = 90;   // px maximum drag before elastic pull-back
+const DRAG_ELASTICITY     = 0.35; // how much drag beyond max compresses
+const VERTICAL_LOCK_ANGLE = 35;   // degrees; if mostly vertical, cancel swipe
+
+/** State */
+let swipeState = null; // { el, startX, startY, locked, direction, triggered }
+let lastHoveredMsg = null; // for keyboard shortcut
+
+// Track last hovered msg for the 'R' key shortcut
+messagesArea.addEventListener('mouseover', (e) => {
+  const msg = e.target.closest('.msg');
+  if (msg) lastHoveredMsg = msg;
+});
+
+// ── Pointer down ─────────────────────────────────────────────────────────────
+messagesArea.addEventListener('pointerdown', (e) => {
+  const msg = e.target.closest('.msg');
+  // Ignore if clicking the reply button or quoted block
+  if (!msg || e.target.closest('.msg-reply-btn') || e.target.closest('.msg-reply-box')) return;
+  // Only left button / primary touch
+  if (e.button !== undefined && e.button !== 0) return;
+
+  const isOut = msg.classList.contains('out');
+
+  swipeState = {
+    el: msg,
+    startX: e.clientX,
+    startY: e.clientY,
+    locked: null,       // 'horizontal' | 'vertical' | null (undecided)
+    direction: isOut ? -1 : 1, // +1 = must swipe right, -1 = must swipe left
+    triggered: false,
+  };
+
+  msg.setPointerCapture(e.pointerId);
+  msg.style.transition = 'none';
+  msg.classList.remove('is-returning', 'swipe-active', 'swipe-triggered');
+}, { passive: true });
+
+// ── Pointer move ─────────────────────────────────────────────────────────────
+messagesArea.addEventListener('pointermove', (e) => {
+  if (!swipeState) return;
+  const { el, startX, startY, direction } = swipeState;
+
+  const dx = e.clientX - startX;
+  const dy = e.clientY - startY;
+  const absDx = Math.abs(dx);
+  const absDy = Math.abs(dy);
+
+  // Determine axis lock once we have enough movement
+  if (swipeState.locked === null && (absDx > 5 || absDy > 5)) {
+    const angleDeg = Math.atan2(absDy, absDx) * (180 / Math.PI);
+    swipeState.locked = angleDeg > VERTICAL_LOCK_ANGLE ? 'vertical' : 'horizontal';
+  }
+
+  // If locked to vertical scrolling, bail out
+  if (swipeState.locked === 'vertical') {
+    resetSwipe(false);
+    return;
+  }
+
+  // Only act if moving in the correct direction
+  const signedDelta = dx * direction; // positive = correct direction
+  if (signedDelta <= 0) {
+    // Moving wrong way — snap back silently
+    el.style.transform = 'translateX(0)';
+    el.classList.remove('swipe-active', 'swipe-triggered');
+    return;
+  }
+
+  // Elastic rubber-band: full movement up to DRAG_MAX, compressed beyond
+  let visualDelta;
+  if (signedDelta <= DRAG_MAX) {
+    visualDelta = signedDelta;
+  } else {
+    const overshoot = signedDelta - DRAG_MAX;
+    visualDelta = DRAG_MAX + overshoot * DRAG_ELASTICITY;
+  }
+  const translateX = visualDelta * direction;
+
+  el.style.transform = `translateX(${translateX}px)`;
+
+  // Activate swipe-icon at 30px
+  if (signedDelta >= 30) {
+    el.classList.add('swipe-active');
+  } else {
+    el.classList.remove('swipe-active', 'swipe-triggered');
+  }
+
+  // Mark as triggered at threshold for visual feedback
+  if (signedDelta >= REPLY_THRESHOLD && !swipeState.triggered) {
+    swipeState.triggered = true;
+    el.classList.add('swipe-triggered');
+    // Subtle haptic feedback on devices that support it
+    if (navigator.vibrate) navigator.vibrate(10);
+  } else if (signedDelta < REPLY_THRESHOLD && swipeState.triggered) {
+    swipeState.triggered = false;
+    el.classList.remove('swipe-triggered');
+  }
+}, { passive: true });
+
+// ── Pointer up / cancel ───────────────────────────────────────────────────────
+function onPointerEnd(e) {
+  if (!swipeState) return;
+  const { el, startX, direction, triggered } = swipeState;
+
+  const dx = e.clientX - startX;
+  const signedDelta = dx * direction;
+
+  // Spring back with CSS transition
+  el.classList.add('is-returning');
+  el.classList.remove('is-dragging', 'swipe-active', 'swipe-triggered');
+  el.style.transform = 'translateX(0)';
+
+  if (triggered || signedDelta >= REPLY_THRESHOLD) {
+    initiateReply(el);
+  }
+
+  swipeState = null;
+}
+
+messagesArea.addEventListener('pointerup',     onPointerEnd);
+messagesArea.addEventListener('pointercancel', (e) => resetSwipe(true));
+
+function resetSwipe(animate) {
+  if (!swipeState) return;
+  const { el } = swipeState;
+  if (animate) {
+    el.classList.add('is-returning');
+  }
+  el.classList.remove('is-dragging', 'swipe-active', 'swipe-triggered');
+  el.style.transform = 'translateX(0)';
+  swipeState = null;
+}
+
+// Clean up transition class after animation
+messagesArea.addEventListener('transitionend', (e) => {
+  if (e.target.classList && e.target.classList.contains('msg')) {
+    e.target.classList.remove('is-returning');
+  }
+});
+
+// ── 'R' Keyboard shortcut (desktop) ──────────────────────────────────────────
+document.addEventListener('keydown', (e) => {
+  // Only trigger when not typing in the input box
+  if (e.key === 'r' || e.key === 'R') {
+    if (document.activeElement === document.getElementById('message-input')) return;
+    if (!lastHoveredMsg) return;
+    e.preventDefault();
+    initiateReply(lastHoveredMsg);
+    document.getElementById('message-input').focus();
+  }
+});
+
+// ─── Reply DOM Refs ───────────────────────────────────────────────────────────
 const replyPreview = document.getElementById('reply-preview');
-const replySender = document.getElementById('reply-preview-sender');
-const replyText = document.getElementById('reply-preview-text');
-const replyCancel = document.getElementById('reply-cancel-btn');
+const replySender  = document.getElementById('reply-preview-sender');
+const replyText    = document.getElementById('reply-preview-text');
+const replyCancel  = document.getElementById('reply-cancel-btn');
+replyCancel.addEventListener('click', cancelReply);
 
-messagesArea.addEventListener('touchstart', e => {
-  const msg = e.target.closest('.msg');
-  if (!msg) return;
-  touchStartX = e.touches[0].clientX;
-  swipeMsgEl = msg;
-  msg.style.transition = 'none';
-}, { passive: true });
-
-messagesArea.addEventListener('touchmove', e => {
-  if (!swipeMsgEl) return;
-  const currentX = e.touches[0].clientX;
-  const diffX = currentX - touchStartX;
-  if (diffX > 0 && diffX < 100) {
-    swipeMsgEl.style.transform = `translateX(${diffX}px)`;
-    if (diffX > 40) swipeMsgEl.classList.add('swiping');
-    else swipeMsgEl.classList.remove('swiping');
-  }
-}, { passive: true });
-
-messagesArea.addEventListener('touchend', e => {
-  if (!swipeMsgEl) return;
-  const currentX = e.changedTouches[0].clientX;
-  const diffX = currentX - touchStartX;
-  swipeMsgEl.style.transition = 'transform 0.2s cubic-bezier(0.1, 0.7, 0.1, 1)';
-  swipeMsgEl.style.transform = 'translateX(0)';
-  swipeMsgEl.classList.remove('swiping');
-
-  if (diffX > 50) {
-    initiateReply(swipeMsgEl);
-  }
-  swipeMsgEl = null;
-});
-
-// Mouse support for swipe
-let isMouseDown = false;
-messagesArea.addEventListener('mousedown', e => {
-  const msg = e.target.closest('.msg');
-  if (!msg) return;
-  isMouseDown = true;
-  touchStartX = e.clientX;
-  swipeMsgEl = msg;
-  msg.style.transition = 'none';
-});
-
-window.addEventListener('mousemove', e => {
-  if (!isMouseDown || !swipeMsgEl) return;
-  const diffX = e.clientX - touchStartX;
-  if (diffX > 0 && diffX < 100) {
-    swipeMsgEl.style.transform = `translateX(${diffX}px)`;
-    if (diffX > 40) swipeMsgEl.classList.add('swiping');
-    else swipeMsgEl.classList.remove('swiping');
-  }
-});
-
-window.addEventListener('mouseup', e => {
-  if (!isMouseDown || !swipeMsgEl) return;
-  const diffX = e.clientX - touchStartX;
-  swipeMsgEl.style.transition = 'transform 0.2s cubic-bezier(0.1, 0.7, 0.1, 1)';
-  swipeMsgEl.style.transform = 'translateX(0)';
-  swipeMsgEl.classList.remove('swiping');
-
-  if (diffX > 50) {
-    initiateReply(swipeMsgEl);
-  }
-  isMouseDown = false;
-  swipeMsgEl = null;
-});
-
+/**
+ * initiateReply(msgEl)
+ * Extracts message content from the given .msg element and
+ * populates the reply-preview composer above the input box.
+ */
 function initiateReply(msgEl) {
   const id = msgEl.dataset.id;
   if (!id) return;
   const isOut = msgEl.classList.contains('out');
-  const textEl = msgEl.querySelector('.msg-bubble');
 
-  const clone = textEl.cloneNode(true);
-  const existingReply = clone.querySelector('.msg-reply-box');
-  if (existingReply) existingReply.remove();
-  const reactions = clone.querySelector('.msg-reactions');
-  if (reactions) reactions.remove();
+  // Use .msg-text span so we don't accidentally pick up quoted-reply text
+  const textEl = msgEl.querySelector('.msg-text');
+  const text = textEl ? textEl.textContent.trim() : '';
+  if (!text) return;
 
-  const text = clone.textContent.trim();
   const sender = isOut ? 'You' : 'Stranger';
 
   currentReplyTo = { id, text, sender };
   replySender.textContent = sender;
-  replyText.textContent = text;
-  replyPreview.style.display = 'flex';
+  replyText.textContent   = text;
+
+  // Force re-animation on each new reply
+  replyPreview.style.animation = 'none';
+  void replyPreview.offsetWidth;
+  replyPreview.style.animation = '';
+  replyPreview.style.display   = 'flex';
   document.getElementById('message-input').focus();
 }
 
@@ -469,8 +603,6 @@ function cancelReply() {
   currentReplyTo = null;
   replyPreview.style.display = 'none';
 }
-
-replyCancel.addEventListener('click', cancelReply);
 
 /* -- REACTIONS LOGIC -- */
 const reactionMenu = document.getElementById('reaction-menu');
