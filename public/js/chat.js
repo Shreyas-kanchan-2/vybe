@@ -397,7 +397,17 @@ document.addEventListener('visibilitychange', () => {
 // ─── INIT ─────────────────────────────────────────────────────────
 showScreen('setup-screen');
 
+<<<<<<< HEAD
 // ─── SWIPE-TO-REPLY SYSTEM ────────────────────────────────────────────────────
+=======
+/* -- SWIPE TO REPLY LOGIC -- */
+let touchStartX = 0;
+let touchStartY = 0;          // ← track Y so we can tell scroll from swipe
+let swipeAxis = null;          // 'h' | 'v' | null — locked after first move
+let swipeMsgEl = null;
+let pressTimer = null; // shared: used by swipe touchstart & cleared in touchmove/end
+
+>>>>>>> f4b541a91e0c5b148b9ee784739e36bbc579695d
 const messagesArea = document.getElementById('messages-area');
 //
 
@@ -565,10 +575,146 @@ document.addEventListener('keydown', (e) => {
 
 // ─── Reply DOM Refs ───────────────────────────────────────────────────────────
 const replyPreview = document.getElementById('reply-preview');
+<<<<<<< HEAD
 const replySender  = document.getElementById('reply-preview-sender');
 const replyText    = document.getElementById('reply-preview-text');
 const replyCancel  = document.getElementById('reply-cancel-btn');
 replyCancel.addEventListener('click', cancelReply);
+=======
+const replySender = document.getElementById('reply-preview-sender');
+const replyText = document.getElementById('reply-preview-text');
+const replyCancel = document.getElementById('reply-cancel-btn');
+
+// Single unified touchstart — handles both swipe tracking AND long-press for reactions
+messagesArea.addEventListener('touchstart', e => {
+  const msg = e.target.closest('.msg');
+  if (!msg) return;
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+  swipeAxis = null;
+  swipeMsgEl = msg;
+  msg.style.transition = 'none';
+  // Start long-press timer for reaction menu
+  pressTimer = setTimeout(() => {
+    swipeMsgEl = null; // cancel swipe if long press fires
+    // Capture coordinates at long-press fire time via closure
+    openReactionMenu(e.touches[0].clientX, e.touches[0].clientY, msg.dataset.id);
+  }, 500);
+}, { passive: true });
+
+messagesArea.addEventListener('touchmove', e => {
+  clearTimeout(pressTimer);
+  if (!swipeMsgEl) return;
+
+  const currentX = e.touches[0].clientX;
+  const currentY = e.touches[0].clientY;
+  const diffX = currentX - touchStartX;
+  const diffY = currentY - touchStartY;
+
+  // Lock the scroll axis on the first significant movement
+  if (!swipeAxis) {
+    if (Math.abs(diffX) > Math.abs(diffY) + 4) {
+      swipeAxis = 'h'; // horizontal — swipe gesture
+    } else if (Math.abs(diffY) > Math.abs(diffX) + 4) {
+      swipeAxis = 'v'; // vertical — let the list scroll naturally
+    } else {
+      return; // not enough movement yet
+    }
+  }
+
+  // Vertical scroll wins — abort swipe completely
+  if (swipeAxis === 'v') {
+    swipeMsgEl.style.transform = 'translateX(0)';
+    swipeMsgEl.classList.remove('swiping');
+    swipeMsgEl = null;
+    return;
+  }
+
+  // Horizontal swipe — block page scroll so the bubble moves instead
+  e.preventDefault();
+
+  const isOut = swipeMsgEl.classList.contains('out');
+  if (isOut) {
+    if (diffX < 0 && diffX > -100) {
+      swipeMsgEl.style.transform = `translateX(${diffX}px)`;
+      if (diffX < -40) swipeMsgEl.classList.add('swiping');
+      else swipeMsgEl.classList.remove('swiping');
+    }
+  } else {
+    if (diffX > 0 && diffX < 100) {
+      swipeMsgEl.style.transform = `translateX(${diffX}px)`;
+      if (diffX > 40) swipeMsgEl.classList.add('swiping');
+      else swipeMsgEl.classList.remove('swiping');
+    }
+  }
+}, { passive: false }); // ← must be non-passive to call preventDefault
+
+messagesArea.addEventListener('touchend', e => {
+  clearTimeout(pressTimer);
+  if (!swipeMsgEl) return;
+  const currentX = e.changedTouches[0].clientX;
+  const diffX = currentX - touchStartX;
+  swipeMsgEl.style.transition = 'transform 0.2s cubic-bezier(0.1, 0.7, 0.1, 1)';
+  swipeMsgEl.style.transform = 'translateX(0)';
+  swipeMsgEl.classList.remove('swiping');
+
+  const isOut = swipeMsgEl.classList.contains('out');
+  // Outgoing messages: swipe LEFT (diffX < -50); Incoming: swipe RIGHT (diffX > 50)
+  const triggered = isOut ? diffX < -50 : diffX > 50;
+  if (triggered) {
+    initiateReply(swipeMsgEl);
+  }
+  swipeMsgEl = null;
+  swipeAxis = null;
+});
+
+// Mouse support for swipe
+let isMouseDown = false;
+messagesArea.addEventListener('mousedown', e => {
+  const msg = e.target.closest('.msg');
+  if (!msg) return;
+  isMouseDown = true;
+  touchStartX = e.clientX;
+  swipeMsgEl = msg;
+  msg.style.transition = 'none';
+});
+
+window.addEventListener('mousemove', e => {
+  if (!isMouseDown || !swipeMsgEl) return;
+  const diffX = e.clientX - touchStartX;
+  const isOut = swipeMsgEl.classList.contains('out');
+  // Outgoing: drag left; Incoming: drag right
+  if (isOut) {
+    if (diffX < 0 && diffX > -100) {
+      swipeMsgEl.style.transform = `translateX(${diffX}px)`;
+      if (diffX < -40) swipeMsgEl.classList.add('swiping');
+      else swipeMsgEl.classList.remove('swiping');
+    }
+  } else {
+    if (diffX > 0 && diffX < 100) {
+      swipeMsgEl.style.transform = `translateX(${diffX}px)`;
+      if (diffX > 40) swipeMsgEl.classList.add('swiping');
+      else swipeMsgEl.classList.remove('swiping');
+    }
+  }
+});
+
+window.addEventListener('mouseup', e => {
+  if (!isMouseDown || !swipeMsgEl) return;
+  const diffX = e.clientX - touchStartX;
+  swipeMsgEl.style.transition = 'transform 0.2s cubic-bezier(0.1, 0.7, 0.1, 1)';
+  swipeMsgEl.style.transform = 'translateX(0)';
+  swipeMsgEl.classList.remove('swiping');
+
+  const isOut = swipeMsgEl.classList.contains('out');
+  const triggered = isOut ? diffX < -50 : diffX > 50;
+  if (triggered) {
+    initiateReply(swipeMsgEl);
+  }
+  isMouseDown = false;
+  swipeMsgEl = null;
+});
+>>>>>>> f4b541a91e0c5b148b9ee784739e36bbc579695d
 
 /**
  * initiateReply(msgEl)
@@ -608,17 +754,7 @@ function cancelReply() {
 const reactionMenu = document.getElementById('reaction-menu');
 let activeReactionMsgId = null;
 
-// Long press for mobile
-let pressTimer;
-messagesArea.addEventListener('touchstart', e => {
-  const msg = e.target.closest('.msg');
-  if (!msg) return;
-  pressTimer = setTimeout(() => {
-    openReactionMenu(e.touches[0].clientX, e.touches[0].clientY, msg.dataset.id);
-  }, 500);
-});
-messagesArea.addEventListener('touchend', () => clearTimeout(pressTimer));
-messagesArea.addEventListener('touchmove', () => clearTimeout(pressTimer));
+// Note: touchend/touchmove above already call clearTimeout(pressTimer)
 
 // Right click for desktop
 messagesArea.addEventListener('contextmenu', e => {
@@ -631,29 +767,43 @@ messagesArea.addEventListener('contextmenu', e => {
 function openReactionMenu(x, y, msgId) {
   if (!msgId) return;
   activeReactionMsgId = msgId;
+  // Show first so we can measure width, then position
   reactionMenu.style.display = 'flex';
-  reactionMenu.style.left = `${Math.min(x, window.innerWidth - reactionMenu.offsetWidth - 20)}px`;
-  reactionMenu.style.top = `${Math.max(y - 50, 60)}px`;
+  const menuW = reactionMenu.offsetWidth || 200;
+  const menuH = reactionMenu.offsetHeight || 48;
+  const safeX = Math.min(x, window.innerWidth - menuW - 12);
+  const safeY = Math.max(y - menuH - 8, 60);
+  reactionMenu.style.left = `${safeX}px`;
+  reactionMenu.style.top = `${safeY}px`;
 }
 
-// Click outside to close
-document.addEventListener('click', e => {
+// Close reaction menu — handle both click (desktop) and touchstart (mobile)
+function closeReactionMenuOutside(e) {
   if (!e.target.closest('.reaction-menu') && reactionMenu.style.display === 'flex') {
     reactionMenu.style.display = 'none';
     activeReactionMsgId = null;
   }
-});
+}
+document.addEventListener('click', closeReactionMenuOutside);
+document.addEventListener('touchstart', closeReactionMenuOutside, { passive: true });
 
-// Select emoji from menu
+// Select emoji from menu — support both click and touchend for mobile
+function handleReactionPick(btn) {
+  if (!activeReactionMsgId || !currentRoom) return;
+  const emoji = btn.dataset.emoji;
+  socket.emit('send_reaction', { roomId: currentRoom, messageId: activeReactionMsgId, emoji });
+  addReactionToMessage(activeReactionMsgId, emoji);
+  showFloatingReaction(emoji);
+  reactionMenu.style.display = 'none';
+  activeReactionMsgId = null;
+}
+
 document.querySelectorAll('.rm-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    if (!activeReactionMsgId || !currentRoom) return;
-    const emoji = btn.dataset.emoji;
-    socket.emit('send_reaction', { roomId: currentRoom, messageId: activeReactionMsgId, emoji });
-    addReactionToMessage(activeReactionMsgId, emoji);
-    showFloatingReaction(emoji);
-    reactionMenu.style.display = 'none';
-    activeReactionMsgId = null;
+  btn.addEventListener('click', () => handleReactionPick(btn));
+  // touchend fires before the synthetic click on mobile — ensures instant response
+  btn.addEventListener('touchend', e => {
+    e.preventDefault(); // stop the ghost click that would re-close the menu
+    handleReactionPick(btn);
   });
 });
 
