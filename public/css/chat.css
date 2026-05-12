@@ -698,10 +698,11 @@ body {
   -webkit-user-select: none;
 }
 
-/* Dragging state: disable CSS transition so JS drives it */
-.msg.is-dragging {
+/* While swiping (JS adds .swiping) no CSS transition — JS drives it */
+.msg.swiping {
   transition: none !important;
 }
+
 /* Spring-back when released */
 .msg.is-returning {
   transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
@@ -711,7 +712,6 @@ body {
 .msg-swipe-icon {
   position: absolute;
   top: 50%;
-<<<<<<< HEAD
   font-size: 17px;
   opacity: 0;
   pointer-events: none;
@@ -732,34 +732,16 @@ body {
   transform: translateY(-50%) scale(0.6) rotate(20deg);
 }
 /* Active swipe: icon pops in */
-.msg.swipe-active .msg-swipe-icon {
+.msg.swiping .msg-swipe-icon {
   opacity: 1;
 }
-.msg.swipe-triggered .msg-swipe-icon {
-  opacity: 1;
-  filter: drop-shadow(0 0 8px rgba(202,255,0,1));
-}
-.msg.in.swipe-active .msg-swipe-icon {
+.msg.in.swiping .msg-swipe-icon {
   transform: translateY(-50%) scale(1) rotate(0deg);
   transition: opacity 0.15s ease, transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
 }
-.msg.out.swipe-active .msg-swipe-icon {
+.msg.out.swiping .msg-swipe-icon {
   transform: translateY(-50%) scale(1) rotate(0deg);
   transition: opacity 0.15s ease, transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
-=======
-  transform: translateY(-50%) scale(0);
-  left: -28px;
-  font-size: 18px;
-  opacity: 0;
-  transition: opacity 0.2s, transform 0.2s;
-  pointer-events: none;
-}
-
-/* Outgoing messages are right-aligned — icon goes on the right */
-.msg.out .msg-swipe-icon {
-  left: auto;
-  right: -28px;
->>>>>>> f4b541a91e0c5b148b9ee784739e36bbc579695d
 }
 
 /* ── DESKTOP HOVER REPLY BUTTON ── */
@@ -804,10 +786,6 @@ body {
 .msg-reply-btn:active {
   transform: translateY(-50%) scale(0.95) !important;
 }
-
-<<<<<<< HEAD
-/* Dragging cursor feedback */
-.msg.is-dragging { cursor: grabbing; }
 
 /* ═══════════════════════════════════════════════════════════════
    INLINE QUOTED REPLY BLOCK (inside bubble)
@@ -886,31 +864,19 @@ body {
 .reaction-menu {
   position: fixed;
   background: rgba(17,17,17,0.96);
-=======
-/* -- REACTIONS POPUP MENU -- */
-.reaction-menu {
-  position: fixed;
-  background: rgba(17, 17, 17, 0.97);
->>>>>>> f4b541a91e0c5b148b9ee784739e36bbc579695d
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   padding: 6px 10px;
   border-radius: 100px;
   display: flex;
   gap: 8px;
-<<<<<<< HEAD
-  z-index: 200;
+  z-index: 9999;
   box-shadow: 0 8px 32px rgba(0,0,0,0.6), 0 0 0 1px rgba(202,255,0,0.08);
   animation: reactionPop 0.2s cubic-bezier(0.34,1.56,0.64,1);
 }
 @keyframes reactionPop {
   from { opacity:0; transform: scale(0.8) translateY(6px); }
   to   { opacity:1; transform: scale(1) translateY(0); }
-=======
-  z-index: 9999;
-  box-shadow: 0 4px 24px rgba(0,0,0,0.6);
-  animation: nameSlideIn 0.2s ease;
->>>>>>> f4b541a91e0c5b148b9ee784739e36bbc579695d
 }
 
 .rm-btn {
@@ -956,10 +922,9 @@ body {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   MOBILE MEDIA OVERRIDES
+   TOUCH DEVICE OVERRIDES
 ═══════════════════════════════════════════════════════════════ */
 @media (hover: none) {
   /* On touch devices, never show the hover reply button */
   .msg-reply-btn { display: none !important; }
 }
-

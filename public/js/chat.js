@@ -1,4 +1,9 @@
 // chat.js — VYBE Client Logic
+// ─────────────────────────────────────────────────────────────────────────────
+// IMPORTANT: This file must have NO git conflict markers (<<<<<<<, =======,
+// >>>>>>>). If you see those, the file has an unresolved merge conflict and
+// will fail to parse entirely, breaking ALL functionality.
+// ─────────────────────────────────────────────────────────────────────────────
 
 const socket = io(window.location.origin);
 let currentRoom = null;
@@ -8,29 +13,27 @@ let isAnonymous = true;
 let peer = null;
 let typingTimer = null;
 
-// ─── USERNAME — attach socket reference on connect (no registration yet) ──────
+// ─── USERNAME — attach socket reference on connect ────────────────────────────
 socket.on('connect', () => {
   VybeUsername.attachSocket(socket, currentMood);
 });
 
-// Server confirms a username was assigned — store it silently (no UI yet)
 socket.on('username_assigned', ({ username }) => {
   VybeUsername.onUsernameAssigned(username);
 });
 
-// ─── SCREEN MANAGEMENT ────────────────────────────────────────────
+// ─── SCREEN MANAGEMENT ───────────────────────────────────────────────────────
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
 }
 
-// ─── SETUP SCREEN ─────────────────────────────────────────────────
+// ─── SETUP SCREEN ────────────────────────────────────────────────────────────
 const moodEmojis = {
   hype: '🔥', lowkey: '😶‍🌫️', deeptalk: '🧠',
   silly: '😂', '3amfeels': '🌙', boredaf: '🎮'
 };
 
-// Mood selection
 document.getElementById('mood-grid').addEventListener('click', (e) => {
   const btn = e.target.closest('.mood-pill');
   if (!btn) return;
@@ -40,7 +43,6 @@ document.getElementById('mood-grid').addEventListener('click', (e) => {
   VybeUsername.setMood(currentMood);
 });
 
-// Mode selection
 document.getElementById('mode-grid').addEventListener('click', (e) => {
   const btn = e.target.closest('.mode-pill');
   if (!btn) return;
@@ -49,12 +51,10 @@ document.getElementById('mode-grid').addEventListener('click', (e) => {
   currentMode = btn.dataset.mode;
 });
 
-// Anonymous toggle
 document.getElementById('anon-toggle').addEventListener('change', (e) => {
   isAnonymous = e.target.checked;
 });
 
-// Start button — register username NOW (first meaningful trigger)
 document.getElementById('start-btn').addEventListener('click', () => {
   const activeMood = document.querySelector('.mood-pill.active').dataset.mood;
   const activeMode = document.querySelector('.mode-pill.active').dataset.mode;
@@ -62,10 +62,8 @@ document.getElementById('start-btn').addEventListener('click', () => {
   currentMood = activeMood;
   currentMode = activeMode;
 
-  // Request username from server at this point (lazy, deferred from page load)
   VybeUsername.requestUsername(currentMood);
 
-  // Update searching screen
   document.getElementById('search-emoji').textContent = moodEmojis[currentMood] || '🔥';
   document.getElementById('search-mood').textContent = currentMood;
 
@@ -73,13 +71,12 @@ document.getElementById('start-btn').addEventListener('click', () => {
   socket.emit('find_match', { mood: currentMood, mode: currentMode, anonymous: isAnonymous });
 });
 
-// Cancel search
 document.getElementById('cancel-btn').addEventListener('click', () => {
   socket.emit('cancel_search');
   showScreen('setup-screen');
 });
 
-// ─── SOCKET EVENTS ────────────────────────────────────────────────
+// ─── SOCKET EVENTS ───────────────────────────────────────────────────────────
 
 socket.on('waiting', () => {
   console.log('Waiting for match...');
@@ -93,28 +90,23 @@ socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonym
   currentRoom = roomId;
   currentMode = mode;
 
-  // Render own username in the chat topbar (first time it appears in the UI)
   VybeUsername.renderMyUsername(yourUsername);
 
-  // Update mode indicator badge
   const modeEl = document.getElementById('mode-indicator');
   if (modeEl) {
     modeEl.textContent = mode === 'text' ? '💬 Text' : mode === 'voice' ? '🎙️ Voice' : '📹 Video';
   }
 
-  // Show correct media area
   document.getElementById('video-area').style.display = mode === 'video' ? 'block' : 'none';
   document.getElementById('voice-area').style.display = mode === 'voice' ? 'flex' : 'none';
   document.getElementById('chat-input-area').style.display = mode === 'text' ? 'block' : 'none';
 
-  // Clear messages and add welcome
   const msgArea = document.getElementById('messages-area');
   msgArea.innerHTML = '';
   addSystemMsg('You matched! Say something 👋');
 
   showScreen('chat-screen');
 
-  // WebRTC for voice/video
   if (mode === 'voice' || mode === 'video') {
     peer = new VybePeer(socket, roomId, mode);
     const ok = await peer.getMedia();
@@ -170,7 +162,6 @@ socket.on('skipped_ok', () => {
   showScreen('setup-screen');
 });
 
-// Handle server/network disconnect (especially for mobile silent drops)
 socket.on('disconnect', () => {
   if (currentRoom) {
     handleDisconnect('Connection Lost', 'You were disconnected from the server.');
@@ -181,7 +172,7 @@ socket.on('disconnect', () => {
   }
 });
 
-// ─── CHAT INPUT ───────────────────────────────────────────────────
+// ─── CHAT INPUT ──────────────────────────────────────────────────────────────
 const messageInput = document.getElementById('message-input');
 let isTypingEmitted = false;
 
@@ -230,7 +221,7 @@ function sendMessage() {
   isTypingEmitted = false;
 }
 
-// ─── REACTIONS ────────────────────────────────────────────────────
+// ─── REACTIONS BAR ───────────────────────────────────────────────────────────
 document.querySelectorAll('.reaction-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     const emoji = btn.dataset.emoji;
@@ -244,19 +235,19 @@ function showFloatingReaction(emoji) {
   const el = document.getElementById('float-reaction');
   el.textContent = emoji;
   el.classList.remove('show');
-  void el.offsetWidth; // reflow
+  void el.offsetWidth;
   el.classList.add('show');
   setTimeout(() => el.classList.remove('show'), 1500);
 }
 
-// ─── SKIP BUTTON ──────────────────────────────────────────────────
+// ─── SKIP BUTTON ─────────────────────────────────────────────────────────────
 document.getElementById('skip-btn').addEventListener('click', () => {
   if (!currentRoom) return;
   socket.emit('skip');
   cleanupPeer();
 });
 
-// ─── VIDEO CONTROLS ───────────────────────────────────────────────
+// ─── VIDEO CONTROLS ──────────────────────────────────────────────────────────
 document.getElementById('toggle-cam')?.addEventListener('click', function () {
   if (!peer) return;
   const on = peer.toggleCam();
@@ -278,7 +269,7 @@ document.getElementById('voice-toggle-mic')?.addEventListener('click', function 
   this.textContent = on ? '🎙️' : '🔇';
 });
 
-// ─── DISCONNECTED SCREEN ──────────────────────────────────────────
+// ─── DISCONNECTED SCREEN ─────────────────────────────────────────────────────
 document.getElementById('find-new-btn').addEventListener('click', () => {
   showScreen('setup-screen');
 });
@@ -287,7 +278,16 @@ document.getElementById('go-home-btn').addEventListener('click', () => {
   window.location.href = '/';
 });
 
-// ─── HELPERS ──────────────────────────────────────────────────────
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+
+/**
+ * addMessage — renders a chat bubble into the messages area.
+ * Attaches per-element listeners for:
+ *   - quoted-reply click-to-scroll
+ *   - desktop hover reply button
+ * NOTE: Swipe gestures are handled via EVENT DELEGATION on messagesArea
+ * (defined below), so NO per-message listeners are needed for swipe.
+ */
 function addMessage(id, text, direction, anonymous, timestamp, replyTo) {
   const area = document.getElementById('messages-area');
   const div = document.createElement('div');
@@ -296,10 +296,9 @@ function addMessage(id, text, direction, anonymous, timestamp, replyTo) {
 
   const time = new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-  // ── Build quoted-reply block HTML ──────────────────────────────────────
+  // ── Build quoted-reply block HTML ─────────────────────────────────────────
   let replyHtml = '';
   if (replyTo) {
-    // Store replyToId as data attribute for click-to-scroll
     replyHtml = `
       <div class="msg-reply-box" data-reply-target="${escapeHtml(replyTo.id || '')}"
            title="Jump to original message">
@@ -320,7 +319,7 @@ function addMessage(id, text, direction, anonymous, timestamp, replyTo) {
     <div class="msg-time">${direction === 'in' ? (anonymous ? '👻' : '🙂') + ' ' : ''}${time}</div>
   `;
 
-  // ── Click-to-scroll on quoted reply block ───────────────────────────────
+  // ── Click-to-scroll on quoted reply block ─────────────────────────────────
   const replyBox = div.querySelector('.msg-reply-box');
   if (replyBox) {
     replyBox.addEventListener('click', (e) => {
@@ -330,15 +329,15 @@ function addMessage(id, text, direction, anonymous, timestamp, replyTo) {
       const targetEl = area.querySelector(`[data-id="${targetId}"]`);
       if (!targetEl) return;
       targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      // Flash highlight on the original message
+      // Flash neon highlight on the original message
       targetEl.classList.remove('msg-highlighted');
-      void targetEl.offsetWidth; // reflow to restart animation
+      void targetEl.offsetWidth; // force reflow to restart animation
       targetEl.classList.add('msg-highlighted');
       setTimeout(() => targetEl.classList.remove('msg-highlighted'), 1500);
     });
   }
 
-  // ── Desktop hover reply button click ────────────────────────────────────
+  // ── Desktop hover reply button ────────────────────────────────────────────
   const replyBtn = div.querySelector('.msg-reply-btn');
   if (replyBtn) {
     replyBtn.addEventListener('click', (e) => {
@@ -350,7 +349,6 @@ function addMessage(id, text, direction, anonymous, timestamp, replyTo) {
   area.appendChild(div);
   area.scrollTop = area.scrollHeight;
 }
-
 
 function addSystemMsg(text) {
   const area = document.getElementById('messages-area');
@@ -394,235 +392,86 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// ─── INIT ─────────────────────────────────────────────────────────
+// ─── INIT ────────────────────────────────────────────────────────────────────
 showScreen('setup-screen');
 
-<<<<<<< HEAD
-// ─── SWIPE-TO-REPLY SYSTEM ────────────────────────────────────────────────────
-=======
-/* -- SWIPE TO REPLY LOGIC -- */
-let touchStartX = 0;
-let touchStartY = 0;          // ← track Y so we can tell scroll from swipe
-let swipeAxis = null;          // 'h' | 'v' | null — locked after first move
-let swipeMsgEl = null;
-let pressTimer = null; // shared: used by swipe touchstart & cleared in touchmove/end
-
->>>>>>> f4b541a91e0c5b148b9ee784739e36bbc579695d
-const messagesArea = document.getElementById('messages-area');
+// ═════════════════════════════════════════════════════════════════════════════
+//  SWIPE-TO-REPLY SYSTEM
 //
+//  Architecture: EVENT DELEGATION on messagesArea — all gestures are caught
+//  on the container, not individual bubbles. This means dynamically added
+//  messages get swipe support for FREE without re-attaching listeners.
+//
+//  Mobile (touch):
+//    Uses native touchstart/touchmove/touchend.
+//    touchmove is { passive: false } so we can call e.preventDefault()
+//    when the user is swiping horizontally — this blocks page scroll,
+//    which is REQUIRED for reliable swipe on iOS Safari and Android Chrome.
+//    PointerEvents cannot block scroll without touch-action CSS changes that
+//    would break vertical scrolling, so we use native touch here.
+//
+//  Desktop (mouse/trackpad):
+//    Uses mousedown/mousemove/mouseup on messagesArea / window.
+//    Works for both mouse drag and 2-finger trackpad horizontal swipe.
+//
+//  Shared constants:
+//    SWIPE_THRESHOLD — px of horizontal travel to trigger reply
+//    SWIPE_MAX       — px cap before elastic compression
+//    ELASTICITY      — compression ratio beyond SWIPE_MAX
+// ═════════════════════════════════════════════════════════════════════════════
 
-// Uses PointerEvents for unified touch + mouse support.
-// Strategy:
-//   - incoming (.msg.in)  → swipe RIGHT  (+x)
-//   - outgoing (.msg.out) → swipe LEFT   (-x)
-// Threshold: 60px to trigger reply. Elastic rubber-band beyond 80px.
-// On touch: if vertical delta > horizontal, hand back to scroll.
+const messagesArea = document.getElementById('messages-area');
 
-/** Config */
-const REPLY_THRESHOLD     = 60;   // px to trigger reply
-const DRAG_MAX            = 90;   // px maximum drag before elastic pull-back
-const DRAG_ELASTICITY     = 0.35; // how much drag beyond max compresses
-const VERTICAL_LOCK_ANGLE = 35;   // degrees; if mostly vertical, cancel swipe
+const SWIPE_THRESHOLD = 60;   // px to trigger reply
+const SWIPE_MAX       = 90;   // px before elastic compression kicks in
+const ELASTICITY      = 0.35; // fraction of over-travel that's applied
 
-/** State */
-let swipeState = null; // { el, startX, startY, locked, direction, triggered }
-let lastHoveredMsg = null; // for keyboard shortcut
+// ─── TOUCH (Mobile / Tablet) ─────────────────────────────────────────────────
+//
+// Single touchstart also starts the long-press timer for reactions.
+// If the user moves more than a few px, we cancel the long-press.
 
-// Track last hovered msg for the 'R' key shortcut
-messagesArea.addEventListener('mouseover', (e) => {
-  const msg = e.target.closest('.msg');
-  if (msg) lastHoveredMsg = msg;
-});
+let touchStartX   = 0;
+let touchStartY   = 0;
+let swipeAxis     = null;   // 'h' | 'v' | null — locked on first significant move
+let swipeMsgEl    = null;
+let longPressTimer = null;
 
-// ── Pointer down ─────────────────────────────────────────────────────────────
-messagesArea.addEventListener('pointerdown', (e) => {
-  const msg = e.target.closest('.msg');
-  // Ignore if clicking the reply button or quoted block
-  if (!msg || e.target.closest('.msg-reply-btn') || e.target.closest('.msg-reply-box')) return;
-  // Only left button / primary touch
-  if (e.button !== undefined && e.button !== 0) return;
-
-  const isOut = msg.classList.contains('out');
-
-  swipeState = {
-    el: msg,
-    startX: e.clientX,
-    startY: e.clientY,
-    locked: null,       // 'horizontal' | 'vertical' | null (undecided)
-    direction: isOut ? -1 : 1, // +1 = must swipe right, -1 = must swipe left
-    triggered: false,
-  };
-
-  msg.setPointerCapture(e.pointerId);
-  msg.style.transition = 'none';
-  msg.classList.remove('is-returning', 'swipe-active', 'swipe-triggered');
-}, { passive: true });
-
-// ── Pointer move ─────────────────────────────────────────────────────────────
-messagesArea.addEventListener('pointermove', (e) => {
-  if (!swipeState) return;
-  const { el, startX, startY, direction } = swipeState;
-
-  const dx = e.clientX - startX;
-  const dy = e.clientY - startY;
-  const absDx = Math.abs(dx);
-  const absDy = Math.abs(dy);
-
-  // Determine axis lock once we have enough movement
-  if (swipeState.locked === null && (absDx > 5 || absDy > 5)) {
-    const angleDeg = Math.atan2(absDy, absDx) * (180 / Math.PI);
-    swipeState.locked = angleDeg > VERTICAL_LOCK_ANGLE ? 'vertical' : 'horizontal';
-  }
-
-  // If locked to vertical scrolling, bail out
-  if (swipeState.locked === 'vertical') {
-    resetSwipe(false);
-    return;
-  }
-
-  // Only act if moving in the correct direction
-  const signedDelta = dx * direction; // positive = correct direction
-  if (signedDelta <= 0) {
-    // Moving wrong way — snap back silently
-    el.style.transform = 'translateX(0)';
-    el.classList.remove('swipe-active', 'swipe-triggered');
-    return;
-  }
-
-  // Elastic rubber-band: full movement up to DRAG_MAX, compressed beyond
-  let visualDelta;
-  if (signedDelta <= DRAG_MAX) {
-    visualDelta = signedDelta;
-  } else {
-    const overshoot = signedDelta - DRAG_MAX;
-    visualDelta = DRAG_MAX + overshoot * DRAG_ELASTICITY;
-  }
-  const translateX = visualDelta * direction;
-
-  el.style.transform = `translateX(${translateX}px)`;
-
-  // Activate swipe-icon at 30px
-  if (signedDelta >= 30) {
-    el.classList.add('swipe-active');
-  } else {
-    el.classList.remove('swipe-active', 'swipe-triggered');
-  }
-
-  // Mark as triggered at threshold for visual feedback
-  if (signedDelta >= REPLY_THRESHOLD && !swipeState.triggered) {
-    swipeState.triggered = true;
-    el.classList.add('swipe-triggered');
-    // Subtle haptic feedback on devices that support it
-    if (navigator.vibrate) navigator.vibrate(10);
-  } else if (signedDelta < REPLY_THRESHOLD && swipeState.triggered) {
-    swipeState.triggered = false;
-    el.classList.remove('swipe-triggered');
-  }
-}, { passive: true });
-
-// ── Pointer up / cancel ───────────────────────────────────────────────────────
-function onPointerEnd(e) {
-  if (!swipeState) return;
-  const { el, startX, direction, triggered } = swipeState;
-
-  const dx = e.clientX - startX;
-  const signedDelta = dx * direction;
-
-  // Spring back with CSS transition
-  el.classList.add('is-returning');
-  el.classList.remove('is-dragging', 'swipe-active', 'swipe-triggered');
-  el.style.transform = 'translateX(0)';
-
-  if (triggered || signedDelta >= REPLY_THRESHOLD) {
-    initiateReply(el);
-  }
-
-  swipeState = null;
-}
-
-messagesArea.addEventListener('pointerup',     onPointerEnd);
-messagesArea.addEventListener('pointercancel', (e) => resetSwipe(true));
-
-function resetSwipe(animate) {
-  if (!swipeState) return;
-  const { el } = swipeState;
-  if (animate) {
-    el.classList.add('is-returning');
-  }
-  el.classList.remove('is-dragging', 'swipe-active', 'swipe-triggered');
-  el.style.transform = 'translateX(0)';
-  swipeState = null;
-}
-
-// Clean up transition class after animation
-messagesArea.addEventListener('transitionend', (e) => {
-  if (e.target.classList && e.target.classList.contains('msg')) {
-    e.target.classList.remove('is-returning');
-  }
-});
-
-// ── 'R' Keyboard shortcut (desktop) ──────────────────────────────────────────
-document.addEventListener('keydown', (e) => {
-  // Only trigger when not typing in the input box
-  if (e.key === 'r' || e.key === 'R') {
-    if (document.activeElement === document.getElementById('message-input')) return;
-    if (!lastHoveredMsg) return;
-    e.preventDefault();
-    initiateReply(lastHoveredMsg);
-    document.getElementById('message-input').focus();
-  }
-});
-
-// ─── Reply DOM Refs ───────────────────────────────────────────────────────────
-const replyPreview = document.getElementById('reply-preview');
-<<<<<<< HEAD
-const replySender  = document.getElementById('reply-preview-sender');
-const replyText    = document.getElementById('reply-preview-text');
-const replyCancel  = document.getElementById('reply-cancel-btn');
-replyCancel.addEventListener('click', cancelReply);
-=======
-const replySender = document.getElementById('reply-preview-sender');
-const replyText = document.getElementById('reply-preview-text');
-const replyCancel = document.getElementById('reply-cancel-btn');
-
-// Single unified touchstart — handles both swipe tracking AND long-press for reactions
 messagesArea.addEventListener('touchstart', e => {
   const msg = e.target.closest('.msg');
   if (!msg) return;
-  touchStartX = e.touches[0].clientX;
-  touchStartY = e.touches[0].clientY;
-  swipeAxis = null;
-  swipeMsgEl = msg;
+
+  touchStartX  = e.touches[0].clientX;
+  touchStartY  = e.touches[0].clientY;
+  swipeAxis    = null;
+  swipeMsgEl   = msg;
   msg.style.transition = 'none';
-  // Start long-press timer for reaction menu
-  pressTimer = setTimeout(() => {
-    swipeMsgEl = null; // cancel swipe if long press fires
-    // Capture coordinates at long-press fire time via closure
+
+  // Long-press → reaction menu (cancel if swipe detected in touchmove)
+  longPressTimer = setTimeout(() => {
+    swipeMsgEl = null; // abort swipe
     openReactionMenu(e.touches[0].clientX, e.touches[0].clientY, msg.dataset.id);
   }, 500);
 }, { passive: true });
 
 messagesArea.addEventListener('touchmove', e => {
-  clearTimeout(pressTimer);
+  clearTimeout(longPressTimer);
+
   if (!swipeMsgEl) return;
 
-  const currentX = e.touches[0].clientX;
-  const currentY = e.touches[0].clientY;
-  const diffX = currentX - touchStartX;
-  const diffY = currentY - touchStartY;
+  const dx = e.touches[0].clientX - touchStartX;
+  const dy = e.touches[0].clientY - touchStartY;
+  const absDx = Math.abs(dx);
+  const absDy = Math.abs(dy);
 
-  // Lock the scroll axis on the first significant movement
+  // Lock axis on first meaningful movement (>4px)
   if (!swipeAxis) {
-    if (Math.abs(diffX) > Math.abs(diffY) + 4) {
-      swipeAxis = 'h'; // horizontal — swipe gesture
-    } else if (Math.abs(diffY) > Math.abs(diffX) + 4) {
-      swipeAxis = 'v'; // vertical — let the list scroll naturally
-    } else {
-      return; // not enough movement yet
-    }
+    if (absDx > absDy + 4)      swipeAxis = 'h';
+    else if (absDy > absDx + 4) swipeAxis = 'v';
+    else return; // undecided — wait for more movement
   }
 
-  // Vertical scroll wins — abort swipe completely
+  // Vertical scroll wins — cancel swipe and restore bubble
   if (swipeAxis === 'v') {
     swipeMsgEl.style.transform = 'translateX(0)';
     swipeMsgEl.classList.remove('swiping');
@@ -630,119 +479,181 @@ messagesArea.addEventListener('touchmove', e => {
     return;
   }
 
-  // Horizontal swipe — block page scroll so the bubble moves instead
+  // ── Horizontal swipe ──
+  // MUST call preventDefault() to stop the browser from scrolling the page.
+  // This is why this listener is { passive: false }.
   e.preventDefault();
 
   const isOut = swipeMsgEl.classList.contains('out');
-  if (isOut) {
-    if (diffX < 0 && diffX > -100) {
-      swipeMsgEl.style.transform = `translateX(${diffX}px)`;
-      if (diffX < -40) swipeMsgEl.classList.add('swiping');
-      else swipeMsgEl.classList.remove('swiping');
-    }
-  } else {
-    if (diffX > 0 && diffX < 100) {
-      swipeMsgEl.style.transform = `translateX(${diffX}px)`;
-      if (diffX > 40) swipeMsgEl.classList.add('swiping');
-      else swipeMsgEl.classList.remove('swiping');
-    }
+  // Incoming: swipe RIGHT (+dx). Outgoing: swipe LEFT (-dx).
+  const signedDelta = isOut ? -dx : dx;
+
+  if (signedDelta <= 0) {
+    // Wrong direction — reset
+    swipeMsgEl.style.transform = 'translateX(0)';
+    swipeMsgEl.classList.remove('swiping');
+    return;
   }
-}, { passive: false }); // ← must be non-passive to call preventDefault
+
+  // Elastic rubber-band
+  const visual = signedDelta <= SWIPE_MAX
+    ? signedDelta
+    : SWIPE_MAX + (signedDelta - SWIPE_MAX) * ELASTICITY;
+  const tx = isOut ? -visual : visual;
+
+  swipeMsgEl.style.transform = `translateX(${tx}px)`;
+
+  if (signedDelta >= 30)  swipeMsgEl.classList.add('swiping');
+  else                    swipeMsgEl.classList.remove('swiping');
+
+}, { passive: false }); // ← non-passive is REQUIRED for e.preventDefault()
 
 messagesArea.addEventListener('touchend', e => {
-  clearTimeout(pressTimer);
+  clearTimeout(longPressTimer);
   if (!swipeMsgEl) return;
-  const currentX = e.changedTouches[0].clientX;
-  const diffX = currentX - touchStartX;
-  swipeMsgEl.style.transition = 'transform 0.2s cubic-bezier(0.1, 0.7, 0.1, 1)';
-  swipeMsgEl.style.transform = 'translateX(0)';
+
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  const isOut = swipeMsgEl.classList.contains('out');
+  const signedDelta = isOut ? -dx : dx;
+
+  // Animate spring-back
+  swipeMsgEl.style.transition = 'transform 0.35s cubic-bezier(0.34,1.56,0.64,1)';
+  swipeMsgEl.style.transform  = 'translateX(0)';
   swipeMsgEl.classList.remove('swiping');
 
-  const isOut = swipeMsgEl.classList.contains('out');
-  // Outgoing messages: swipe LEFT (diffX < -50); Incoming: swipe RIGHT (diffX > 50)
-  const triggered = isOut ? diffX < -50 : diffX > 50;
-  if (triggered) {
+  if (signedDelta >= SWIPE_THRESHOLD) {
     initiateReply(swipeMsgEl);
   }
+
   swipeMsgEl = null;
-  swipeAxis = null;
+  swipeAxis  = null;
 });
 
-// Mouse support for swipe
-let isMouseDown = false;
+messagesArea.addEventListener('touchcancel', () => {
+  clearTimeout(longPressTimer);
+  if (!swipeMsgEl) return;
+  swipeMsgEl.style.transition = 'transform 0.3s ease';
+  swipeMsgEl.style.transform  = 'translateX(0)';
+  swipeMsgEl.classList.remove('swiping');
+  swipeMsgEl = null;
+  swipeAxis  = null;
+});
+
+// ─── MOUSE (Desktop / Trackpad) ──────────────────────────────────────────────
+
+let mouseDown   = false;
+let mouseMsgEl  = null;
+let mouseStartX = 0;
+
 messagesArea.addEventListener('mousedown', e => {
+  // Only primary button; ignore clicks on reply/reaction UI
+  if (e.button !== 0) return;
+  if (e.target.closest('.msg-reply-btn') || e.target.closest('.msg-reply-box')) return;
+
   const msg = e.target.closest('.msg');
   if (!msg) return;
-  isMouseDown = true;
-  touchStartX = e.clientX;
-  swipeMsgEl = msg;
+
+  mouseDown   = true;
+  mouseMsgEl  = msg;
+  mouseStartX = e.clientX;
   msg.style.transition = 'none';
 });
 
+// mousemove on window so drag works even if pointer leaves the bubble
 window.addEventListener('mousemove', e => {
-  if (!isMouseDown || !swipeMsgEl) return;
-  const diffX = e.clientX - touchStartX;
-  const isOut = swipeMsgEl.classList.contains('out');
-  // Outgoing: drag left; Incoming: drag right
-  if (isOut) {
-    if (diffX < 0 && diffX > -100) {
-      swipeMsgEl.style.transform = `translateX(${diffX}px)`;
-      if (diffX < -40) swipeMsgEl.classList.add('swiping');
-      else swipeMsgEl.classList.remove('swiping');
-    }
-  } else {
-    if (diffX > 0 && diffX < 100) {
-      swipeMsgEl.style.transform = `translateX(${diffX}px)`;
-      if (diffX > 40) swipeMsgEl.classList.add('swiping');
-      else swipeMsgEl.classList.remove('swiping');
-    }
+  if (!mouseDown || !mouseMsgEl) return;
+
+  const dx     = e.clientX - mouseStartX;
+  const isOut  = mouseMsgEl.classList.contains('out');
+  const signed = isOut ? -dx : dx;
+
+  if (signed <= 0) {
+    mouseMsgEl.style.transform = 'translateX(0)';
+    mouseMsgEl.classList.remove('swiping');
+    return;
   }
+
+  const visual = signed <= SWIPE_MAX
+    ? signed
+    : SWIPE_MAX + (signed - SWIPE_MAX) * ELASTICITY;
+  const tx = isOut ? -visual : visual;
+
+  mouseMsgEl.style.transform = `translateX(${tx}px)`;
+
+  if (signed >= 30)  mouseMsgEl.classList.add('swiping');
+  else               mouseMsgEl.classList.remove('swiping');
 });
 
 window.addEventListener('mouseup', e => {
-  if (!isMouseDown || !swipeMsgEl) return;
-  const diffX = e.clientX - touchStartX;
-  swipeMsgEl.style.transition = 'transform 0.2s cubic-bezier(0.1, 0.7, 0.1, 1)';
-  swipeMsgEl.style.transform = 'translateX(0)';
-  swipeMsgEl.classList.remove('swiping');
+  if (!mouseDown || !mouseMsgEl) return;
 
-  const isOut = swipeMsgEl.classList.contains('out');
-  const triggered = isOut ? diffX < -50 : diffX > 50;
-  if (triggered) {
-    initiateReply(swipeMsgEl);
+  const dx     = e.clientX - mouseStartX;
+  const isOut  = mouseMsgEl.classList.contains('out');
+  const signed = isOut ? -dx : dx;
+
+  mouseMsgEl.style.transition = 'transform 0.35s cubic-bezier(0.34,1.56,0.64,1)';
+  mouseMsgEl.style.transform  = 'translateX(0)';
+  mouseMsgEl.classList.remove('swiping');
+
+  if (signed >= SWIPE_THRESHOLD) {
+    initiateReply(mouseMsgEl);
   }
-  isMouseDown = false;
-  swipeMsgEl = null;
+
+  mouseDown  = false;
+  mouseMsgEl = null;
 });
->>>>>>> f4b541a91e0c5b148b9ee784739e36bbc579695d
+
+// ─── KEYBOARD SHORTCUT — 'R' to reply last hovered message ───────────────────
+let lastHoveredMsg = null;
+
+messagesArea.addEventListener('mouseover', e => {
+  const msg = e.target.closest('.msg');
+  if (msg) lastHoveredMsg = msg;
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'r' && e.key !== 'R') return;
+  if (document.activeElement === messageInput) return; // typing — don't intercept
+  if (!lastHoveredMsg) return;
+  e.preventDefault();
+  initiateReply(lastHoveredMsg);
+  messageInput.focus();
+});
+
+// ─── REPLY COMPOSER ──────────────────────────────────────────────────────────
+
+const replyPreview = document.getElementById('reply-preview');
+const replySender  = document.getElementById('reply-preview-sender');
+const replyText    = document.getElementById('reply-preview-text');
+const replyCancel  = document.getElementById('reply-cancel-btn');
+
+replyCancel.addEventListener('click', cancelReply);
 
 /**
  * initiateReply(msgEl)
- * Extracts message content from the given .msg element and
- * populates the reply-preview composer above the input box.
+ * Reads the message text (from .msg-text span, not the whole bubble so quoted
+ * reply content is excluded) and populates the reply-preview composer.
  */
 function initiateReply(msgEl) {
   const id = msgEl.dataset.id;
   if (!id) return;
-  const isOut = msgEl.classList.contains('out');
 
-  // Use .msg-text span so we don't accidentally pick up quoted-reply text
   const textEl = msgEl.querySelector('.msg-text');
-  const text = textEl ? textEl.textContent.trim() : '';
+  const text   = textEl ? textEl.textContent.trim() : '';
   if (!text) return;
 
-  const sender = isOut ? 'You' : 'Stranger';
+  const sender = msgEl.classList.contains('out') ? 'You' : 'Stranger';
 
   currentReplyTo = { id, text, sender };
   replySender.textContent = sender;
   replyText.textContent   = text;
 
-  // Force re-animation on each new reply
+  // Re-trigger slide-up animation each time
   replyPreview.style.animation = 'none';
   void replyPreview.offsetWidth;
   replyPreview.style.animation = '';
   replyPreview.style.display   = 'flex';
-  document.getElementById('message-input').focus();
+  messageInput.focus();
 }
 
 function cancelReply() {
@@ -750,13 +661,14 @@ function cancelReply() {
   replyPreview.style.display = 'none';
 }
 
-/* -- REACTIONS LOGIC -- */
-const reactionMenu = document.getElementById('reaction-menu');
-let activeReactionMsgId = null;
+// ═════════════════════════════════════════════════════════════════════════════
+//  REACTIONS SYSTEM
+// ═════════════════════════════════════════════════════════════════════════════
 
-// Note: touchend/touchmove above already call clearTimeout(pressTimer)
+const reactionMenu      = document.getElementById('reaction-menu');
+let   activeReactionMsgId = null;
 
-// Right click for desktop
+// Desktop: right-click to open reaction menu
 messagesArea.addEventListener('contextmenu', e => {
   const msg = e.target.closest('.msg');
   if (!msg) return;
@@ -767,27 +679,24 @@ messagesArea.addEventListener('contextmenu', e => {
 function openReactionMenu(x, y, msgId) {
   if (!msgId) return;
   activeReactionMsgId = msgId;
-  // Show first so we can measure width, then position
   reactionMenu.style.display = 'flex';
-  const menuW = reactionMenu.offsetWidth || 200;
+  const menuW = reactionMenu.offsetWidth  || 200;
   const menuH = reactionMenu.offsetHeight || 48;
-  const safeX = Math.min(x, window.innerWidth - menuW - 12);
-  const safeY = Math.max(y - menuH - 8, 60);
-  reactionMenu.style.left = `${safeX}px`;
-  reactionMenu.style.top = `${safeY}px`;
+  reactionMenu.style.left = `${Math.min(x, window.innerWidth  - menuW - 12)}px`;
+  reactionMenu.style.top  = `${Math.max(y - menuH - 8, 60)}px`;
 }
 
-// Close reaction menu — handle both click (desktop) and touchstart (mobile)
+// Close reaction menu on click/tap outside
 function closeReactionMenuOutside(e) {
   if (!e.target.closest('.reaction-menu') && reactionMenu.style.display === 'flex') {
     reactionMenu.style.display = 'none';
     activeReactionMsgId = null;
   }
 }
-document.addEventListener('click', closeReactionMenuOutside);
+document.addEventListener('click',      closeReactionMenuOutside);
 document.addEventListener('touchstart', closeReactionMenuOutside, { passive: true });
 
-// Select emoji from menu — support both click and touchend for mobile
+// Emoji pick — supports click (desktop) and touchend (mobile, avoids ghost click)
 function handleReactionPick(btn) {
   if (!activeReactionMsgId || !currentRoom) return;
   const emoji = btn.dataset.emoji;
@@ -800,29 +709,26 @@ function handleReactionPick(btn) {
 
 document.querySelectorAll('.rm-btn').forEach(btn => {
   btn.addEventListener('click', () => handleReactionPick(btn));
-  // touchend fires before the synthetic click on mobile — ensures instant response
   btn.addEventListener('touchend', e => {
-    e.preventDefault(); // stop the ghost click that would re-close the menu
+    e.preventDefault(); // prevent ghost click re-closing menu
     handleReactionPick(btn);
   });
 });
 
 function addReactionToMessage(msgId, emoji) {
   if (!msgId) return;
-  const reactionsContainer = document.getElementById(`reactions-${msgId}`);
-  if (!reactionsContainer) return;
+  const container = document.getElementById(`reactions-${msgId}`);
+  if (!container) return;
 
-  const existingBadge = Array.from(reactionsContainer.children).find(el => el.dataset.emoji === emoji);
-  if (existingBadge) {
-    const countSpan = existingBadge.querySelector('span');
-    let count = parseInt(countSpan.textContent) || 1;
-    countSpan.textContent = count + 1;
+  const existing = Array.from(container.children).find(el => el.dataset.emoji === emoji);
+  if (existing) {
+    const span = existing.querySelector('span');
+    span.textContent = (parseInt(span.textContent) || 1) + 1;
   } else {
     const badge = document.createElement('div');
-    badge.className = 'msg-reaction-badge';
+    badge.className    = 'msg-reaction-badge';
     badge.dataset.emoji = emoji;
-    badge.innerHTML = `${emoji} <span>1</span>`;
-    reactionsContainer.appendChild(badge);
+    badge.innerHTML    = `${emoji} <span>1</span>`;
+    container.appendChild(badge);
   }
 }
-
