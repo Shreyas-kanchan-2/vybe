@@ -90,12 +90,8 @@ socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonym
   currentRoom = roomId;
   currentMode = mode;
 
-  // ── Render MY username (left side of topbar) ──────────────────────────────
-  VybeUsername.renderMyUsername(yourUsername);
-
-  // ── Render STRANGER's username (right side of topbar) ────────────────────
-  // Always reset first to clear any stale name from a previous session,
-  // then set the new partner name with a fallback to 'Stranger'.
+  // ── Render STRANGER's username next to the VYBE logo (left of topbar) ─────
+  // Always resets first to clear stale names from previous sessions.
   renderStrangerUsername(partnerUsername);
 
   const modeEl = document.getElementById('mode-indicator');
@@ -291,9 +287,10 @@ document.getElementById('go-home-btn').addEventListener('click', () => {
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 
 /**
- * renderStrangerUsername — updates the #stranger-username topbar element.
- * Always resets the element first to avoid stale names persisting across
- * sessions (race-condition guard). Falls back to 'Stranger' if no name given.
+ * renderStrangerUsername — updates the #stranger-username span in the topbar
+ * (left side, next to the VYBE logo). Always clears first to prevent stale
+ * names persisting across sessions (race-condition guard).
+ * Falls back to 'Stranger' when no name is provided.
  * @param {string|null|undefined} name — the partner's username
  */
 function renderStrangerUsername(name) {
