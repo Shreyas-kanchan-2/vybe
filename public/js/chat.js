@@ -86,11 +86,17 @@ socket.on('search_cancelled', () => {
   showScreen('setup-screen');
 });
 
-socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonymous, yourUsername }) => {
+socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonymous, yourUsername, partnerUsername }) => {
   currentRoom = roomId;
   currentMode = mode;
 
+  // ── Render MY username (left side of topbar) ──────────────────────────────
   VybeUsername.renderMyUsername(yourUsername);
+
+  // ── Render STRANGER's username (right side of topbar) ────────────────────
+  // Always reset first to clear any stale name from a previous session,
+  // then set the new partner name with a fallback to 'Stranger'.
+  renderStrangerUsername(partnerUsername);
 
   const modeEl = document.getElementById('mode-indicator');
   if (modeEl) {
@@ -149,20 +155,24 @@ socket.on('receive_reaction', ({ messageId, emoji }) => {
 
 // Partner skipped or disconnected
 socket.on('partner_skipped', () => {
+  renderStrangerUsername(null); // clear stale name immediately
   handleDisconnect('They skipped', 'Time to find someone new 👀');
 });
 
 socket.on('partner_disconnected', () => {
+  renderStrangerUsername(null); // clear stale name immediately
   handleDisconnect('They left the chat', 'The stranger has disconnected.');
 });
 
 socket.on('skipped_ok', () => {
+  renderStrangerUsername(null); // clear before returning to setup
   cleanupPeer();
   currentRoom = null;
   showScreen('setup-screen');
 });
 
 socket.on('disconnect', () => {
+  renderStrangerUsername(null); // clear on socket disconnect
   if (currentRoom) {
     handleDisconnect('Connection Lost', 'You were disconnected from the server.');
   } else {
@@ -279,6 +289,27 @@ document.getElementById('go-home-btn').addEventListener('click', () => {
 });
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
+
+/**
+ * renderStrangerUsername — updates the #stranger-username topbar element.
+ * Always resets the element first to avoid stale names persisting across
+ * sessions (race-condition guard). Falls back to 'Stranger' if no name given.
+ * @param {string|null|undefined} name — the partner's username
+ */
+function renderStrangerUsername(name) {
+  const el = document.getElementById('stranger-username');
+  if (!el) return;
+  // Force a DOM reset so the animation re-triggers on each new match
+  el.textContent = '';
+  // Use requestAnimationFrame to allow the reset to flush before re-setting
+  requestAnimationFrame(() => {
+    el.textContent = (name && name.trim()) ? name.trim() : 'Stranger';
+    // Re-trigger the slide-in animation
+    el.style.animation = 'none';
+    void el.offsetWidth; // force reflow
+    el.style.animation = '';
+  });
+}
 
 /**
  * addMessage — renders a chat bubble into the messages area.

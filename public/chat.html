@@ -76,15 +76,18 @@
 
     <!-- TOP BAR -->
     <div class="chat-topbar">
-      <!-- Left: VYBE logo + generated username -->
+      <!-- Left: VYBE logo + my username -->
       <div class="topbar-left">
         <div class="topbar-logo">VY<span>BE</span></div>
         <span id="my-username" class="topbar-username">—</span>
       </div>
       <!-- Centre: mode indicator -->
       <div class="topbar-mode" id="mode-indicator">💬 Text</div>
-      <!-- Right: skip -->
-      <button class="skip-btn" id="skip-btn">Skip →</button>
+      <!-- Right: stranger username + skip -->
+      <div class="topbar-right">
+        <span id="stranger-username" class="topbar-stranger">Stranger</span>
+        <button class="skip-btn" id="skip-btn">Skip →</button>
+      </div>
     </div>
 
     <!-- VIDEO (shown only in video mode) -->

@@ -292,6 +292,29 @@ body {
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
 
+/* Right group: stranger name + skip button */
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Stranger's username — shown in topbar right */
+.topbar-stranger {
+  font-family: 'Syne', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--white);
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+  animation: nameSlideIn 0.4s ease;
+  opacity: 0.85;
+}
+
 .skip-btn {
   background: transparent;
   border: 1px solid var(--border);
@@ -303,6 +326,7 @@ body {
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s;
+  flex-shrink: 0;
 }
 .skip-btn:hover { border-color: var(--coral); color: var(--coral); }
 
@@ -588,10 +612,12 @@ body {
 }
 
 @media (max-width: 430px) {
-  .chat-topbar { padding: 10px 14px; gap: 6px; }
+  .chat-topbar { padding: 10px 14px; gap: 4px; }
   .topbar-logo { font-size: 14px; }
-  .topbar-username { font-size: 12px; max-width: 90px; }
+  .topbar-username { font-size: 12px; max-width: 80px; }
   .topbar-mode { font-size: 11px; padding: 3px 8px; }
+  .topbar-right { gap: 6px; }
+  .topbar-stranger { font-size: 12px; max-width: 80px; }
   .skip-btn { font-size: 11px; padding: 6px 12px; }
   .setup-inner { padding: 20px 16px; }
   .setup-inner h2 { font-size: 24px; }
