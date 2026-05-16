@@ -83,8 +83,6 @@
       </div>
       <!-- Centre: mode indicator -->
       <div class="topbar-mode" id="mode-indicator">💬 Text</div>
-      <!-- Right: skip -->
-      <button class="skip-btn" id="skip-btn">Skip →</button>
     </div>
 
     <!-- VIDEO (shown only in video mode) -->
@@ -138,8 +136,22 @@
         <span></span><span></span><span></span>
       </div>
       <div class="input-row">
+        <button class="next-btn" id="next-btn">Next →</button>
         <input type="text" id="message-input" placeholder="Type something..." maxlength="500" autocomplete="off" />
         <button class="send-btn" id="send-btn">↑</button>
+      </div>
+    </div>
+
+    <!-- INLINE SEARCHING OVERLAY (shown during rematch) -->
+    <div class="chat-searching-overlay" id="chat-searching-overlay" style="display:none">
+      <div class="chat-searching-inner">
+        <div class="chat-search-pulse">
+          <div class="csp-ring r1"></div>
+          <div class="csp-ring r2"></div>
+          <div class="csp-center" id="chat-search-emoji">🔥</div>
+        </div>
+        <p class="chat-searching-label">Finding your next vybe...</p>
+        <button class="chat-cancel-btn" id="chat-cancel-btn">Cancel</button>
       </div>
     </div>
 

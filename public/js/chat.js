@@ -90,6 +90,9 @@ socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonym
   currentRoom = roomId;
   currentMode = mode;
 
+  // Hide inline searching overlay if it was showing (rematch flow)
+  hideInlineSearching();
+
   // ── Render STRANGER's username next to the VYBE logo (left of topbar) ─────
   // Always resets first to clear stale names from previous sessions.
   renderStrangerUsername(partnerUsername);
@@ -149,28 +152,36 @@ socket.on('receive_reaction', ({ messageId, emoji }) => {
   addReactionToMessage(messageId, emoji);
 });
 
-// Partner skipped or disconnected
+// Partner skipped or disconnected — auto-rematch in-place
 socket.on('partner_skipped', () => {
-  renderStrangerUsername(null); // clear stale name immediately
-  handleDisconnect('They skipped', 'Time to find someone new 👀');
+  renderStrangerUsername(null);
+  cleanupPeer();
+  currentRoom = null;
+  addSystemMsg('They skipped 👀 Finding someone new...');
+  startRematch();
 });
 
 socket.on('partner_disconnected', () => {
-  renderStrangerUsername(null); // clear stale name immediately
-  handleDisconnect('They left the chat', 'The stranger has disconnected.');
+  renderStrangerUsername(null);
+  cleanupPeer();
+  currentRoom = null;
+  addSystemMsg('They left. Finding someone new...');
+  startRematch();
 });
 
 socket.on('skipped_ok', () => {
-  renderStrangerUsername(null); // clear before returning to setup
+  // User pressed Next — overlay is already showing, just wait for match_found
+  renderStrangerUsername(null);
   cleanupPeer();
   currentRoom = null;
-  showScreen('setup-screen');
 });
 
 socket.on('disconnect', () => {
-  renderStrangerUsername(null); // clear on socket disconnect
-  if (currentRoom) {
-    handleDisconnect('Connection Lost', 'You were disconnected from the server.');
+  renderStrangerUsername(null);
+  hideInlineSearching();
+  // Only show the disconnected screen for a true server/socket failure
+  if (currentRoom || document.getElementById('chat-screen').classList.contains('active')) {
+    handleDisconnect('Connection Lost', 'You were disconnected from the server. Check your connection.');
   } else {
     cleanupPeer();
     currentRoom = null;
@@ -246,11 +257,23 @@ function showFloatingReaction(emoji) {
   setTimeout(() => el.classList.remove('show'), 1500);
 }
 
-// ─── SKIP BUTTON ─────────────────────────────────────────────────────────────
-document.getElementById('skip-btn').addEventListener('click', () => {
-  if (!currentRoom) return;
-  socket.emit('skip');
-  cleanupPeer();
+// ─── NEXT BUTTON (inline rematch) ───────────────────────────────────────────────────────────────
+document.getElementById('next-btn').addEventListener('click', () => {
+  if (!currentRoom) {
+    // Not in a room (e.g. after a partner disconnected and rematch is ongoing)
+    // Just restart the search
+    startRematch();
+    return;
+  }
+  socket.emit('skip'); // tell server to leave current room
+  startRematch();      // show overlay + queue up find_match
+});
+
+// Cancel button inside the inline overlay
+document.getElementById('chat-cancel-btn').addEventListener('click', () => {
+  socket.emit('cancel_search');
+  hideInlineSearching();
+  showScreen('setup-screen');
 });
 
 // ─── VIDEO CONTROLS ──────────────────────────────────────────────────────────
@@ -275,7 +298,7 @@ document.getElementById('voice-toggle-mic')?.addEventListener('click', function 
   this.textContent = on ? '🎙️' : '🔇';
 });
 
-// ─── DISCONNECTED SCREEN ─────────────────────────────────────────────────────
+// ─── DISCONNECTED SCREEN BUTTONS ──────────────────────────────────────────────────
 document.getElementById('find-new-btn').addEventListener('click', () => {
   showScreen('setup-screen');
 });
@@ -283,6 +306,48 @@ document.getElementById('find-new-btn').addEventListener('click', () => {
 document.getElementById('go-home-btn').addEventListener('click', () => {
   window.location.href = '/';
 });
+
+// ─── INLINE SEARCHING OVERLAY HELPERS ─────────────────────────────────────────────
+
+/**
+ * showInlineSearching — reveals the blurred overlay on top of the chat screen
+ * and puts the Next button into a pulsing “searching” visual state.
+ */
+function showInlineSearching() {
+  const overlay = document.getElementById('chat-searching-overlay');
+  const nextBtn = document.getElementById('next-btn');
+  const emoji   = document.getElementById('chat-search-emoji');
+  if (overlay) {
+    // Mirror the current mood emoji inside the overlay pulse
+    if (emoji) emoji.textContent = { hype:'🔥', lowkey:'😶‍🌫️', deeptalk:'🧠', silly:'😂', '3amfeels':'🌙', boredaf:'🎮' }[currentMood] || '🔥';
+    overlay.style.display = 'flex';
+  }
+  if (nextBtn) nextBtn.classList.add('searching');
+}
+
+/**
+ * hideInlineSearching — removes the overlay and resets the Next button.
+ */
+function hideInlineSearching() {
+  const overlay = document.getElementById('chat-searching-overlay');
+  const nextBtn = document.getElementById('next-btn');
+  if (overlay) overlay.style.display = 'none';
+  if (nextBtn) nextBtn.classList.remove('searching');
+}
+
+/**
+ * startRematch — shows the inline searching state and immediately queues a
+ * new find_match using the same mood/mode/anonymous settings.
+ * Called when the user presses Next OR when the partner skips/disconnects.
+ */
+function startRematch() {
+  // Stay on chat-screen — just show the searching overlay
+  showScreen('chat-screen');
+  showInlineSearching();
+  // Re-use the current mood/mode — they haven't changed
+  VybeUsername.requestUsername(currentMood);
+  socket.emit('find_match', { mood: currentMood, mode: currentMode, anonymous: isAnonymous });
+}
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 
