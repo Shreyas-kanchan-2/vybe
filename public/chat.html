@@ -178,46 +178,35 @@
         <div class="media-preview-container">
           <div id="preview-placeholder" class="preview-media-wrapper"></div>
         </div>
-        <div class="media-modal-options">
-          <div class="option-row">
-            <span>View Once Mode</span>
-            <label class="toggle">
-              <input type="checkbox" id="media-view-once" checked>
-              <span class="toggle-track"></span>
-            </label>
-          </div>
-          <div class="option-row">
-            <span>Auto-Expire Timer</span>
-            <select id="media-expiry" class="media-select">
-              <option value="300">5 Minutes</option>
-              <option value="3600">1 Hour</option>
-              <option value="86400">24 Hours</option>
-            </select>
-          </div>
-        </div>
         <div class="media-upload-progress" id="media-upload-progress" style="display:none">
           <div class="progress-bar-container">
             <div class="progress-bar-fill" id="progress-bar-fill"></div>
           </div>
           <span class="progress-text" id="progress-text">Uploading...</span>
         </div>
-        <button class="send-media-btn" id="send-media-confirm-btn">Send Media 🔥</button>
+        <div class="whatsapp-preview-footer">
+          <div class="caption-pill-container">
+            <input type="text" id="media-caption-input" placeholder="Add a caption..." maxlength="150" autocomplete="off" />
+            <button type="button" class="view-once-toggle-btn" id="media-view-once-toggle" title="Toggle View Once">
+              <span class="vo-icon">①</span>
+            </button>
+          </div>
+          <button class="whatsapp-send-media-btn" id="send-media-confirm-btn" aria-label="Send media">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+              <path d="M1.946 9.315c-.522-.174-.527-.455.01-.634L21.075.228c.537-.18.77.058.6.6L14.3 22.062c-.172.54-.464.53-.634-.01l-3.327-10.457L1.946 9.315z"></path>
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
 
     <!-- FULLSCREEN VIEW ONCE MEDIA VIEWER -->
     <div id="media-viewer-overlay" class="media-viewer-overlay" style="display:none">
       <div class="media-viewer-header">
+        <button class="viewer-close-btn" id="viewer-close-btn" aria-label="Close viewer">←</button>
         <div class="viewer-top-info">
-          <span id="viewer-title">📸 Photo</span>
+          <span id="viewer-title">Photo</span>
           <span id="viewer-sender-name">Stranger</span>
-        </div>
-        <div class="viewer-timer-container">
-          <span id="viewer-timer-text">10s</span>
-          <svg class="timer-svg" width="24" height="24">
-            <circle class="timer-bg" cx="12" cy="12" r="10"></circle>
-            <circle class="timer-progress" cx="12" cy="12" r="10" id="timer-progress-circle"></circle>
-          </svg>
         </div>
       </div>
       
@@ -232,7 +221,7 @@
       </div>
       
       <div class="media-viewer-footer">
-        <span class="viewer-instructions" id="viewer-instructions">Tap and hold to view</span>
+        <div class="viewer-caption" id="viewer-caption-text"></div>
         <button class="report-media-flag-btn" id="report-media-flag-btn" title="Report Abuse">🚩 Report</button>
       </div>
     </div>

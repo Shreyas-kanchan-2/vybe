@@ -84,11 +84,11 @@ function viewMedia(mediaId) {
   const media = store.get(mediaId);
   if (!media) return false;
 
-  media.status = 'viewed';
   media.viewedAt = Date.now();
 
-  // If view-once, delete the physical files from server disk immediately
+  // If view-once, mark as viewed and delete physical files immediately
   if (media.viewOnce) {
+    media.status = 'viewed';
     deletePhysicalFiles(media);
   }
 

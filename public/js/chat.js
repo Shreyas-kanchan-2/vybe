@@ -415,36 +415,58 @@ function addMessage(id, text, direction, anonymous, timestamp, replyTo, media) {
   if (media) {
     const isViewed = media.viewed || false;
     const isExpired = media.expired || false;
-    let stateClass = '';
-    let icon = media.type === 'video' ? '🎥' : '📸';
-    let label = media.viewOnce ? 'View Once' : 'Media';
-    let statusText = 'Hold to View';
+    
+    if (media.viewOnce) {
+      // ── VIEW ONCE MEDIA (WhatsApp Style) ──
+      let stateClass = '';
+      let statusText = '';
+      let playIcon = '①';
 
-    if (isViewed) {
-      stateClass = 'viewed';
-      statusText = 'Opened';
-    } else if (isExpired) {
-      stateClass = 'expired';
-      statusText = 'Expired';
-    }
+      if (isViewed) {
+        stateClass = 'viewed';
+        statusText = 'Opened';
+      } else if (isExpired) {
+        stateClass = 'expired';
+        statusText = 'Expired';
+      } else {
+        statusText = direction === 'out' ? 'Sent' : 'Tap to open';
+      }
 
-    const bgStyle = media.thumbnailUrl ? `style="background-image: url('${media.thumbnailUrl}')"` : '';
+      const mediaName = media.type === 'video' ? 'Video' : 'Photo';
+      const bgStyle = (!isViewed && !isExpired && media.thumbnailUrl) ? `style="background-image: url('${media.thumbnailUrl}')"` : '';
 
-    bubbleContent = `
-      <div class="msg-bubble-media ${stateClass}" id="media-bubble-${media.id}" data-media-id="${media.id}" data-media-type="${media.type}" data-view-once="${media.viewOnce}">
-        <div class="media-background-blur" ${bgStyle}></div>
-        <div class="media-bubble-overlay">
-          <div class="media-bubble-header">
-            <span class="media-type-badge">${label}</span>
-            <span class="media-expiry-label" id="expiry-label-${media.id}"></span>
-          </div>
-          <div class="media-bubble-body">
-            <span class="media-play-icon">${isViewed ? '📂' : isExpired ? '⌛' : icon}</span>
-            <span class="media-action-text" id="action-text-${media.id}">${statusText}</span>
+      bubbleContent = `
+        <div class="msg-bubble-media view-once-bubble ${stateClass}" id="media-bubble-${media.id}" data-media-id="${media.id}" data-media-type="${media.type}" data-view-once="true">
+          ${!isViewed && !isExpired ? `<div class="media-background-blur" ${bgStyle}></div>` : ''}
+          <div class="media-bubble-overlay">
+            <div class="media-vo-content">
+              <span class="media-vo-badge">${playIcon}</span>
+              <div class="media-vo-info">
+                <span class="media-vo-title">${mediaName}</span>
+                <span class="media-vo-status" id="action-text-${media.id}">${statusText}</span>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-    `;
+      `;
+    } else {
+      // ── NORMAL MEDIA (View Once OFF) ──
+      const bgStyle = media.thumbnailUrl ? `style="background-image: url('${media.thumbnailUrl}')"` : '';
+      const playBtn = media.type === 'video' ? '<div class="normal-media-play-overlay">▶</div>' : '';
+
+      bubbleContent = `
+        <div class="msg-bubble-media normal-media-bubble" id="media-bubble-${media.id}" data-media-id="${media.id}" data-media-type="${media.type}" data-view-once="false">
+          <div class="media-normal-preview" ${bgStyle}>
+            ${playBtn}
+          </div>
+        </div>
+      `;
+    }
+
+    // Append caption text if present
+    if (text && text.trim().length > 0) {
+      bubbleContent += `<div class="msg-media-caption">${escapeHtml(text)}</div>`;
+    }
   } else {
     bubbleContent = `
       ${replyHtml}
@@ -465,11 +487,13 @@ function addMessage(id, text, direction, anonymous, timestamp, replyTo, media) {
   // ── Click handler for media bubble ────────────────────────────────────────
   if (media) {
     const mediaBubble = div.querySelector('.msg-bubble-media');
-    if (mediaBubble && !media.viewed && !media.expired) {
+    if (mediaBubble) {
       mediaBubble.addEventListener('click', () => {
-        // If already viewed or expired, do nothing
-        if (mediaBubble.classList.contains('viewed') || mediaBubble.classList.contains('expired')) return;
-        openMediaViewer(media.id, media.type, media.viewOnce, direction);
+        const isVO = mediaBubble.getAttribute('data-view-once') === 'true';
+        if (isVO && (mediaBubble.classList.contains('viewed') || mediaBubble.classList.contains('expired'))) {
+          return;
+        }
+        openMediaViewer(media.id, media.type, isVO, direction, text);
       });
     }
   }
@@ -898,8 +922,8 @@ const mediaPreviewModal = document.getElementById('media-preview-modal');
 const previewPlaceholder = document.getElementById('preview-placeholder');
 const closePreviewBtn = document.getElementById('close-preview-btn');
 const sendMediaConfirmBtn = document.getElementById('send-media-confirm-btn');
-const mediaViewOnceCheckbox = document.getElementById('media-view-once');
-const mediaExpirySelect = document.getElementById('media-expiry');
+const mediaViewOnceToggle = document.getElementById('media-view-once-toggle');
+const mediaCaptionInput = document.getElementById('media-caption-input');
 const mediaUploadProgress = document.getElementById('media-upload-progress');
 const progressBarFill = document.getElementById('progress-bar-fill');
 const progressText = document.getElementById('progress-text');
@@ -907,24 +931,21 @@ const progressText = document.getElementById('progress-text');
 const mediaViewerOverlay = document.getElementById('media-viewer-overlay');
 const viewerTitle = document.getElementById('viewer-title');
 const viewerSenderName = document.getElementById('viewer-sender-name');
-const viewerTimerText = document.getElementById('viewer-timer-text');
-const timerProgressCircle = document.getElementById('timer-progress-circle');
 const mediaViewerBody = document.getElementById('media-viewer-body');
 const viewerSpinner = document.getElementById('viewer-spinner');
 const reportMediaFlagBtn = document.getElementById('report-media-flag-btn');
-const viewerInstructions = document.getElementById('viewer-instructions');
 const screenshotWarning = document.getElementById('screenshot-warning');
 const warningDismissBtn = document.getElementById('warning-dismiss-btn');
+const viewerCloseBtn = document.getElementById('viewer-close-btn');
+const viewerCaptionText = document.getElementById('viewer-caption-text');
 
 let selectedFile = null;
 let selectedFileType = null;
 let generatedThumbnailBlob = null;
+let isViewOnceEnabled = false;
 
 let activeViewMediaId = null;
 let activeViewMediaUrl = null;
-let activeViewTimer = null;
-let activeViewTimeLeft = 10;
-let activeViewProgressInterval = null;
 let activeViewDirection = 'in';
 let isViewingActive = false;
 let mediaToReport = null;
@@ -1050,7 +1071,24 @@ if (closePreviewBtn) {
     mediaFileInput.value = '';
     selectedFile = null;
     generatedThumbnailBlob = null;
+    isViewOnceEnabled = false;
+    if (mediaViewOnceToggle) mediaViewOnceToggle.classList.remove('active');
+    if (mediaCaptionInput) mediaCaptionInput.value = '';
   });
+}
+
+if (mediaViewOnceToggle) {
+  if (!mediaViewOnceToggle.dataset.bound) {
+    mediaViewOnceToggle.dataset.bound = 'true';
+    mediaViewOnceToggle.addEventListener('click', () => {
+      isViewOnceEnabled = !isViewOnceEnabled;
+      if (isViewOnceEnabled) {
+        mediaViewOnceToggle.classList.add('active');
+      } else {
+        mediaViewOnceToggle.classList.remove('active');
+      }
+    });
+  }
 }
 
 // 3. Confirm media transmission
@@ -1068,8 +1106,7 @@ if (sendMediaConfirmBtn) {
     if (generatedThumbnailBlob) {
       formData.append('thumbnail', generatedThumbnailBlob, 'thumbnail.jpg');
     }
-    formData.append('viewOnce', mediaViewOnceCheckbox.checked);
-    formData.append('expiry', mediaExpirySelect.value);
+    formData.append('viewOnce', isViewOnceEnabled);
     formData.append('senderSocketId', socket.id);
     formData.append('roomId', currentRoom);
 
@@ -1093,6 +1130,11 @@ if (sendMediaConfirmBtn) {
         selectedFile = null;
         generatedThumbnailBlob = null;
         mediaUploadProgress.style.display = 'none';
+        
+        const caption = mediaCaptionInput ? mediaCaptionInput.value.trim() : '';
+        isViewOnceEnabled = false;
+        if (mediaViewOnceToggle) mediaViewOnceToggle.classList.remove('active');
+        if (mediaCaptionInput) mediaCaptionInput.value = '';
 
         // Emit over sockets
         sendMediaMessage({
@@ -1100,7 +1142,8 @@ if (sendMediaConfirmBtn) {
           type: selectedFileType,
           viewOnce: response.viewOnce,
           nsfw: response.nsfw,
-          thumbnailUrl: response.thumbnailUrl
+          thumbnailUrl: response.thumbnailUrl,
+          caption: caption
         });
       } else {
         let errText = 'Upload rejected.';
@@ -1130,7 +1173,7 @@ function sendMediaMessage(mediaData) {
 
   socket.emit('send_message', {
     roomId: currentRoom,
-    message: '',
+    message: mediaData.caption || '',
     anonymous: isAnonymous,
     id,
     media: {
@@ -1142,7 +1185,7 @@ function sendMediaMessage(mediaData) {
     }
   });
 
-  addMessage(id, '', 'out', isAnonymous, Date.now(), null, {
+  addMessage(id, mediaData.caption || '', 'out', isAnonymous, Date.now(), null, {
     id: mediaData.mediaId,
     type: mediaData.type,
     viewOnce: mediaData.viewOnce,
@@ -1152,12 +1195,11 @@ function sendMediaMessage(mediaData) {
 }
 
 // 4. Open fullscreen viewer
-function openMediaViewer(mediaId, type, viewOnce, direction) {
+function openMediaViewer(mediaId, type, viewOnce, direction, caption) {
   if (isViewingActive) return;
   isViewingActive = true;
   activeViewMediaId = mediaId;
   activeViewDirection = direction;
-  activeViewTimeLeft = 10;
 
   // Flush legacy displays
   const existingMedia = mediaViewerBody.querySelector('img, video');
@@ -1168,13 +1210,18 @@ function openMediaViewer(mediaId, type, viewOnce, direction) {
   viewerSpinner.style.display = 'block';
   mediaViewerOverlay.style.display = 'flex';
 
-  viewerTitle.textContent = type === 'video' ? '🎥 Video' : '📸 Photo';
+  viewerTitle.textContent = type === 'video' ? 'Video' : 'Photo';
   viewerSenderName.textContent = direction === 'in' ? 'Stranger' : 'You';
-  viewerInstructions.textContent = "Press and hold to view";
-  
-  // Set initial timer text
-  viewerTimerText.textContent = '10s';
-  timerProgressCircle.style.strokeDashoffset = '0';
+
+  if (viewerCaptionText) {
+    if (caption && caption.trim().length > 0) {
+      viewerCaptionText.style.display = 'block';
+      viewerCaptionText.textContent = caption;
+    } else {
+      viewerCaptionText.style.display = 'none';
+      viewerCaptionText.textContent = '';
+    }
+  }
 
   // Fetch as Blob
   fetch(`/api/media/view/${mediaId}`)
@@ -1195,7 +1242,13 @@ function openMediaViewer(mediaId, type, viewOnce, direction) {
         mediaEl.src = objUrl;
         mediaEl.muted = false;
         mediaEl.playsInline = true;
-        mediaEl.autoplay = false;
+        mediaEl.autoplay = true;
+        mediaEl.controls = !viewOnce; // hide controls on view-once to prevent downloads/seek manipulation
+        if (viewOnce) {
+          mediaEl.addEventListener('ended', () => {
+            closeMediaViewer();
+          });
+        }
       } else {
         mediaEl = document.createElement('img');
         mediaEl.src = objUrl;
@@ -1204,17 +1257,16 @@ function openMediaViewer(mediaId, type, viewOnce, direction) {
       // Security blockings
       mediaEl.addEventListener('contextmenu', e => e.preventDefault());
       mediaEl.addEventListener('dragstart', e => e.preventDefault());
-      mediaEl.style.pointerEvents = 'none';
-
-      mediaViewerBody.appendChild(mediaEl);
-      mediaViewerBody.classList.add('blurred'); // start blurred until held
-
-      if (direction === 'in') {
-        socket.emit('media_opened', { roomId: currentRoom, mediaId });
+      if (viewOnce) {
+        mediaEl.style.pointerEvents = 'none';
       }
 
-      markMediaAsOpened(mediaId);
-      setupHoldToViewListeners();
+      mediaViewerBody.appendChild(mediaEl);
+
+      if (viewOnce && direction === 'in') {
+        socket.emit('media_opened', { roomId: currentRoom, mediaId });
+        markMediaAsOpened(mediaId);
+      }
     })
     .catch((err) => {
       addSystemMsg('⚠️ Media unavailable.');
@@ -1222,72 +1274,44 @@ function openMediaViewer(mediaId, type, viewOnce, direction) {
     });
 }
 
-function setupHoldToViewListeners() {
-  const startHold = (e) => {
-    if (e) e.preventDefault();
-    if (!isViewingActive || !activeViewMediaUrl) return;
-
-    const video = mediaViewerBody.querySelector('video');
-    if (video) video.play().catch(()=>{});
-
-    if (!activeViewTimer) {
-      startViewerTimer();
-    }
-
-    viewerInstructions.textContent = "Keep holding to view...";
-    mediaViewerBody.classList.remove('blurred');
-  };
-
-  const endHold = (e) => {
-    if (e) e.preventDefault();
-    if (screenshotWarning.style.display === 'flex') return;
-
-    const video = mediaViewerBody.querySelector('video');
-    if (video) video.pause();
-
-    mediaViewerBody.classList.add('blurred');
-    viewerInstructions.textContent = "Press and hold to view";
-  };
-
-  // Bind pointer and touch events
-  mediaViewerOverlay.addEventListener('mousedown', startHold);
-  mediaViewerOverlay.addEventListener('mouseup', endHold);
-  mediaViewerOverlay.addEventListener('mouseleave', endHold);
-
-  mediaViewerOverlay.addEventListener('touchstart', startHold, { passive: false });
-  mediaViewerOverlay.addEventListener('touchend', endHold, { passive: false });
+// Bind close button
+if (viewerCloseBtn) {
+  viewerCloseBtn.addEventListener('click', closeMediaViewer);
 }
 
-function startViewerTimer() {
-  const duration = 10;
-  activeViewTimeLeft = duration;
-  activeViewTimer = true;
+// Swipe down to close on mobile
+let viewerTouchStartY = 0;
+mediaViewerOverlay.addEventListener('touchstart', (e) => {
+  viewerTouchStartY = e.touches[0].clientY;
+}, { passive: true });
 
-  const totalLength = 62.8;
+mediaViewerOverlay.addEventListener('touchend', (e) => {
+  const deltaY = e.changedTouches[0].clientY - viewerTouchStartY;
+  if (deltaY > 85) { // swiped down by 85px
+    closeMediaViewer();
+  }
+}, { passive: true });
 
-  activeViewProgressInterval = setInterval(() => {
-    // Only decrement timer while they are actively holding (unblurred)
-    if (mediaViewerBody.classList.contains('blurred')) return;
-
-    activeViewTimeLeft -= 0.1;
-    activeViewTimeLeft = Math.max(0, activeViewTimeLeft);
-    viewerTimerText.textContent = `${Math.ceil(activeViewTimeLeft)}s`;
-
-    const offset = totalLength - (activeViewTimeLeft / duration) * totalLength;
-    timerProgressCircle.style.strokeDashoffset = offset;
-
-    if (activeViewTimeLeft <= 0) {
-      clearInterval(activeViewProgressInterval);
-      closeMediaViewer();
-    }
-  }, 100);
-}
+// Tap outside media to close
+mediaViewerOverlay.addEventListener('click', (e) => {
+  if (
+    e.target.closest('#viewer-close-btn') || 
+    e.target.closest('#report-media-flag-btn') || 
+    e.target.closest('.screenshot-warning') || 
+    e.target.closest('img') || 
+    e.target.closest('video')
+  ) {
+    return;
+  }
+  closeMediaViewer();
+});
 
 function closeMediaViewer() {
+  if (!isViewingActive) return;
   isViewingActive = false;
-  clearInterval(activeViewProgressInterval);
-  activeViewProgressInterval = null;
-  activeViewTimer = null;
+
+  const video = mediaViewerBody.querySelector('video');
+  if (video) video.pause();
 
   if (activeViewMediaUrl) {
     URL.revokeObjectURL(activeViewMediaUrl);
@@ -1296,8 +1320,16 @@ function closeMediaViewer() {
 
   mediaViewerOverlay.style.display = 'none';
 
+  // Flush media elements
+  const existingMedia = mediaViewerBody.querySelector('img, video');
+  if (existingMedia) existingMedia.remove();
+
   if (activeViewMediaId) {
-    markMediaAsOpened(activeViewMediaId);
+    // If it was viewOnce, make sure to mark viewed locally
+    const bubble = document.getElementById(`media-bubble-${activeViewMediaId}`);
+    if (bubble && bubble.getAttribute('data-view-once') === 'true') {
+      markMediaAsOpened(activeViewMediaId);
+    }
     activeViewMediaId = null;
   }
 }
@@ -1310,8 +1342,9 @@ function markMediaAsOpened(mediaId) {
   const actionText = document.getElementById(`action-text-${mediaId}`);
   if (actionText) actionText.textContent = 'Opened';
 
-  const playIcon = bubble.querySelector('.media-play-icon');
-  if (playIcon) playIcon.textContent = '📂';
+  // Remove blur background element so it looks blank/empty
+  const blurBg = bubble.querySelector('.media-background-blur');
+  if (blurBg) blurBg.remove();
 
   // Strip click listener by cloning bubble
   const cloned = bubble.cloneNode(true);

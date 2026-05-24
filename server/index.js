@@ -36,9 +36,14 @@ const io = new Server(server, {
 
 setupSockets(io);
 
-// ─── STATIC FILES ────────────────────────────────────────────────
-// Serve the public folder (your HTML/CSS/JS frontend)
-app.use(express.static(path.join(__dirname, '..', 'public')));
+// Serve the public folder (your HTML/CSS/JS frontend) with cache-busting headers
+app.use(express.static(path.join(__dirname, '..', 'public'), {
+  setHeaders: (res, filePath) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
+}));
 
 // ─── API ROUTES ──────────────────────────────────────────────────
 
@@ -125,7 +130,7 @@ app.post('/api/media/upload', upload.fields([
     const thumbnailFile = req.files['thumbnail'] ? req.files['thumbnail'][0] : null;
 
     const viewOnce = req.body.viewOnce === 'true';
-    const expirySeconds = parseInt(req.body.expiry) || 300; // default 5 minutes
+    const expirySeconds = viewOnce ? 3600 : 86400; // 1 hour for view-once, 24 hours for normal media
     const senderSocketId = req.body.senderSocketId || '';
     const roomId = req.body.roomId || '';
 
