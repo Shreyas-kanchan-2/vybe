@@ -137,6 +137,8 @@
       </div>
       <div class="input-row">
         <button class="next-btn" id="next-btn">Next →</button>
+        <button class="attach-btn" id="attach-btn" title="Send Image/Video" aria-label="Send media">📸</button>
+        <input type="file" id="media-file-input" accept="image/*,video/*" style="display:none" />
         <input type="text" id="message-input" placeholder="Type something..." maxlength="500" autocomplete="off" />
         <button class="send-btn" id="send-btn">↑</button>
       </div>
@@ -162,6 +164,105 @@
       <button class="rm-btn" data-emoji="👏">👏</button>
       <button class="rm-btn" data-emoji="❤️">❤️</button>
       <button class="rm-btn" data-emoji="💀">💀</button>
+    </div>
+
+    <!-- MEDIA PREVIEW & CONFIG MODAL -->
+    <div id="media-preview-modal" class="media-modal-overlay" style="display:none">
+      <div class="media-modal-content">
+        <div class="media-modal-header">
+          <h3>Share Media</h3>
+          <button class="close-modal-btn" id="close-preview-btn">✕</button>
+        </div>
+        <div class="media-preview-container">
+          <div id="preview-placeholder" class="preview-media-wrapper"></div>
+        </div>
+        <div class="media-modal-options">
+          <div class="option-row">
+            <span>View Once Mode</span>
+            <label class="toggle">
+              <input type="checkbox" id="media-view-once" checked>
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+          <div class="option-row">
+            <span>Auto-Expire Timer</span>
+            <select id="media-expiry" class="media-select">
+              <option value="300">5 Minutes</option>
+              <option value="3600">1 Hour</option>
+              <option value="86400">24 Hours</option>
+            </select>
+          </div>
+        </div>
+        <div class="media-upload-progress" id="media-upload-progress" style="display:none">
+          <div class="progress-bar-container">
+            <div class="progress-bar-fill" id="progress-bar-fill"></div>
+          </div>
+          <span class="progress-text" id="progress-text">Uploading...</span>
+        </div>
+        <button class="send-media-btn" id="send-media-confirm-btn">Send Media 🔥</button>
+      </div>
+    </div>
+
+    <!-- FULLSCREEN VIEW ONCE MEDIA VIEWER -->
+    <div id="media-viewer-overlay" class="media-viewer-overlay" style="display:none">
+      <div class="media-viewer-header">
+        <div class="viewer-top-info">
+          <span id="viewer-title">📸 Photo</span>
+          <span id="viewer-sender-name">Stranger</span>
+        </div>
+        <div class="viewer-timer-container">
+          <span id="viewer-timer-text">10s</span>
+          <svg class="timer-svg" width="24" height="24">
+            <circle class="timer-bg" cx="12" cy="12" r="10"></circle>
+            <circle class="timer-progress" cx="12" cy="12" r="10" id="timer-progress-circle"></circle>
+          </svg>
+        </div>
+      </div>
+      
+      <div class="media-viewer-body" id="media-viewer-body">
+        <div class="media-loading-spinner" id="viewer-spinner"></div>
+        <div class="screenshot-warning" id="screenshot-warning" style="display:none">
+          <span class="warning-icon">🚨</span>
+          <h3>Screenshots Not Allowed</h3>
+          <p>Screenshots are strictly blocked to protect privacy. This event has been reported to the sender.</p>
+          <button class="btn-warning-dismiss" id="warning-dismiss-btn">I understand</button>
+        </div>
+      </div>
+      
+      <div class="media-viewer-footer">
+        <span class="viewer-instructions" id="viewer-instructions">Tap and hold to view</span>
+        <button class="report-media-flag-btn" id="report-media-flag-btn" title="Report Abuse">🚩 Report</button>
+      </div>
+    </div>
+
+    <!-- ABUSE REPORT MODAL -->
+    <div id="abuse-report-modal" class="media-modal-overlay" style="display:none">
+      <div class="media-modal-content report-modal">
+        <div class="media-modal-header">
+          <h3>Report Media</h3>
+          <button class="close-modal-btn" id="close-report-btn">✕</button>
+        </div>
+        <p class="report-desc">Banning users who share inappropriate or abusive media keeps Vybe safe. Please specify the issue:</p>
+        <div class="report-reasons">
+          <label class="report-reason-option">
+            <input type="radio" name="report-reason" value="nsfw" checked>
+            <span>Adult Content / Nudity</span>
+          </label>
+          <label class="report-reason-option">
+            <input type="radio" name="report-reason" value="harassment">
+            <span>Harassment / Abuse</span>
+          </label>
+          <label class="report-reason-option">
+            <input type="radio" name="report-reason" value="spam">
+            <span>Spam / Advertising</span>
+          </label>
+          <label class="report-reason-option">
+            <input type="radio" name="report-reason" value="illegal">
+            <span>Violence / Exploitation</span>
+          </label>
+        </div>
+        <button class="submit-report-btn" id="submit-report-btn">Submit Report 🚩</button>
+      </div>
     </div>
   </div>
 

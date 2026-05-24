@@ -101,33 +101,48 @@ module.exports = function setupSockets(io) {
 
     // ─── TEXT CHAT ────────────────────────────────────────────────
 
-    // Client sends: { roomId, message, anonymous, id, replyTo }
-    socket.on('send_message', ({ roomId, message, anonymous, id, replyTo }) => {
-      if (!message || message.trim().length === 0) return;
-      if (message.length > 500) return; // limit message size
+    // Client sends: { roomId, message, anonymous, id, replyTo, media }
+    socket.on('send_message', ({ roomId, message, anonymous, id, replyTo, media }) => {
+      // Allow empty message text if media is present
+      if ((!message || message.trim().length === 0) && !media) return;
+      if (message && message.length > 500) return; // limit message size
 
-      const modResult = checkMessage(userIp, message);
-      
-      if (!modResult.allowed) {
-        if (modResult.replaceMessage) {
-          message = "Message removed due to policy violation";
-        } else {
-          // If not replacing (e.g. rate limited/spam), just drop the message
-          return; 
+      let processedMessage = message ? message.trim() : '';
+
+      if (processedMessage) {
+        const modResult = checkMessage(userIp, processedMessage);
+        if (!modResult.allowed) {
+          if (modResult.replaceMessage) {
+            processedMessage = "Message removed due to policy violation";
+          } else {
+            // If not replacing (e.g. rate limited/spam), just drop the message
+            return; 
+          }
         }
       }
 
       const data = {
         id,
-        message: message.trim(),
+        message: processedMessage,
         senderId: socket.id,
         anonymous,
         timestamp: Date.now(),
-        replyTo
+        replyTo,
+        media // { id, type, viewOnce, nsfw, thumbnail }
       };
 
       // Send to everyone in room except sender
       socket.to(roomId).emit('receive_message', data);
+    });
+
+    // Real-time View Once Media tracking: Notifies sender when recipient opened media
+    socket.on('media_opened', ({ roomId, mediaId }) => {
+      socket.to(roomId).emit('media_opened', { mediaId });
+    });
+
+    // Real-time View Once Media tracking: Notifies sender when recipient took screenshot
+    socket.on('media_screenshot', ({ roomId, mediaId }) => {
+      socket.to(roomId).emit('media_screenshot', { mediaId });
     });
 
     // Typing indicator

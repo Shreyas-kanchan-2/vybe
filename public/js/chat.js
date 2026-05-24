@@ -138,8 +138,18 @@ socket.on('webrtc_ice', async ({ candidate }) => {
 });
 
 // Receiving a message
-socket.on('receive_message', ({ id, message, anonymous, timestamp, replyTo }) => {
-  addMessage(id, message, 'in', anonymous, timestamp, replyTo);
+socket.on('receive_message', ({ id, message, anonymous, timestamp, replyTo, media }) => {
+  addMessage(id, message, 'in', anonymous, timestamp, replyTo, media);
+});
+
+// Media opened/seen tracker
+socket.on('media_opened', ({ mediaId }) => {
+  markMediaAsOpened(mediaId);
+});
+
+// Screenshot alert receiver
+socket.on('media_screenshot', ({ mediaId }) => {
+  addSystemMsg('🚨 Stranger took a screenshot of your media!');
 });
 
 // Typing indicator
@@ -381,7 +391,7 @@ function renderStrangerUsername(name) {
  * NOTE: Swipe gestures are handled via EVENT DELEGATION on messagesArea
  * (defined below), so NO per-message listeners are needed for swipe.
  */
-function addMessage(id, text, direction, anonymous, timestamp, replyTo) {
+function addMessage(id, text, direction, anonymous, timestamp, replyTo, media) {
   const area = document.getElementById('messages-area');
   const div = document.createElement('div');
   div.className = `msg ${direction}`;
@@ -401,16 +411,68 @@ function addMessage(id, text, direction, anonymous, timestamp, replyTo) {
     `;
   }
 
+  let bubbleContent = '';
+  if (media) {
+    const isViewed = media.viewed || false;
+    const isExpired = media.expired || false;
+    let stateClass = '';
+    let icon = media.type === 'video' ? '🎥' : '📸';
+    let label = media.viewOnce ? 'View Once' : 'Media';
+    let statusText = 'Hold to View';
+
+    if (isViewed) {
+      stateClass = 'viewed';
+      statusText = 'Opened';
+    } else if (isExpired) {
+      stateClass = 'expired';
+      statusText = 'Expired';
+    }
+
+    const bgStyle = media.thumbnailUrl ? `style="background-image: url('${media.thumbnailUrl}')"` : '';
+
+    bubbleContent = `
+      <div class="msg-bubble-media ${stateClass}" id="media-bubble-${media.id}" data-media-id="${media.id}" data-media-type="${media.type}" data-view-once="${media.viewOnce}">
+        <div class="media-background-blur" ${bgStyle}></div>
+        <div class="media-bubble-overlay">
+          <div class="media-bubble-header">
+            <span class="media-type-badge">${label}</span>
+            <span class="media-expiry-label" id="expiry-label-${media.id}"></span>
+          </div>
+          <div class="media-bubble-body">
+            <span class="media-play-icon">${isViewed ? '📂' : isExpired ? '⌛' : icon}</span>
+            <span class="media-action-text" id="action-text-${media.id}">${statusText}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  } else {
+    bubbleContent = `
+      ${replyHtml}
+      <span class="msg-text">${escapeHtml(text)}</span>
+    `;
+  }
+
   div.innerHTML = `
     <div class="msg-swipe-icon" aria-hidden="true">↩</div>
     <button class="msg-reply-btn" aria-label="Reply to message" title="Reply (R)">↩</button>
     <div class="msg-bubble">
-      ${replyHtml}
-      <span class="msg-text">${escapeHtml(text)}</span>
+      ${bubbleContent}
       <div class="msg-reactions" id="reactions-${id}"></div>
     </div>
     <div class="msg-time">${direction === 'in' ? (anonymous ? '👻' : '🙂') + ' ' : ''}${time}</div>
   `;
+
+  // ── Click handler for media bubble ────────────────────────────────────────
+  if (media) {
+    const mediaBubble = div.querySelector('.msg-bubble-media');
+    if (mediaBubble && !media.viewed && !media.expired) {
+      mediaBubble.addEventListener('click', () => {
+        // If already viewed or expired, do nothing
+        if (mediaBubble.classList.contains('viewed') || mediaBubble.classList.contains('expired')) return;
+        openMediaViewer(media.id, media.type, media.viewOnce, direction);
+      });
+    }
+  }
 
   // ── Click-to-scroll on quoted reply block ─────────────────────────────────
   const replyBox = div.querySelector('.msg-reply-box');
@@ -825,3 +887,514 @@ function addReactionToMessage(msgId, emoji) {
     container.appendChild(badge);
   }
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  VIEW ONCE MEDIA SYSTEM
+// ═════════════════════════════════════════════════════════════════════════════
+
+const attachBtn = document.getElementById('attach-btn');
+const mediaFileInput = document.getElementById('media-file-input');
+const mediaPreviewModal = document.getElementById('media-preview-modal');
+const previewPlaceholder = document.getElementById('preview-placeholder');
+const closePreviewBtn = document.getElementById('close-preview-btn');
+const sendMediaConfirmBtn = document.getElementById('send-media-confirm-btn');
+const mediaViewOnceCheckbox = document.getElementById('media-view-once');
+const mediaExpirySelect = document.getElementById('media-expiry');
+const mediaUploadProgress = document.getElementById('media-upload-progress');
+const progressBarFill = document.getElementById('progress-bar-fill');
+const progressText = document.getElementById('progress-text');
+
+const mediaViewerOverlay = document.getElementById('media-viewer-overlay');
+const viewerTitle = document.getElementById('viewer-title');
+const viewerSenderName = document.getElementById('viewer-sender-name');
+const viewerTimerText = document.getElementById('viewer-timer-text');
+const timerProgressCircle = document.getElementById('timer-progress-circle');
+const mediaViewerBody = document.getElementById('media-viewer-body');
+const viewerSpinner = document.getElementById('viewer-spinner');
+const reportMediaFlagBtn = document.getElementById('report-media-flag-btn');
+const viewerInstructions = document.getElementById('viewer-instructions');
+const screenshotWarning = document.getElementById('screenshot-warning');
+const warningDismissBtn = document.getElementById('warning-dismiss-btn');
+
+let selectedFile = null;
+let selectedFileType = null;
+let generatedThumbnailBlob = null;
+
+let activeViewMediaId = null;
+let activeViewMediaUrl = null;
+let activeViewTimer = null;
+let activeViewTimeLeft = 10;
+let activeViewProgressInterval = null;
+let activeViewDirection = 'in';
+let isViewingActive = false;
+let mediaToReport = null;
+
+// 1. Generate client-side thumbnail to save server resource and speed up NSFW checks
+async function generateThumbnail(file, type) {
+  return new Promise((resolve) => {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 150;
+    canvas.height = 150;
+
+    if (type === 'image') {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.max(canvas.width / img.width, canvas.height / img.height);
+        const x = (canvas.width / 2) - (img.width / 2) * scale;
+        const y = (canvas.height / 2) - (img.height / 2) * scale;
+        ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
+        
+        canvas.toBlob((blob) => {
+          resolve(blob);
+        }, 'image/jpeg', 0.7);
+      };
+      img.onerror = () => resolve(null);
+      img.src = URL.createObjectURL(file);
+    } else if (type === 'video') {
+      const video = document.createElement('video');
+      video.autoplay = false;
+      video.muted = true;
+      video.playsInline = true;
+      
+      video.onloadeddata = () => {
+        // Seek to 1s (or mid-duration) to grab a representative frame
+        video.currentTime = Math.min(1.0, video.duration / 2);
+      };
+      
+      video.onseeked = () => {
+        try {
+          const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
+          const x = (canvas.width / 2) - (video.videoWidth / 2) * scale;
+          const y = (canvas.height / 2) - (video.videoHeight / 2) * scale;
+          ctx.drawImage(video, x, y, video.videoWidth * scale, video.videoHeight * scale);
+          
+          canvas.toBlob((blob) => {
+            resolve(blob);
+            URL.revokeObjectURL(video.src);
+          }, 'image/jpeg', 0.7);
+        } catch (e) {
+          resolve(null);
+        }
+      };
+      video.onerror = () => resolve(null);
+      video.src = URL.createObjectURL(file);
+      video.load();
+    } else {
+      resolve(null);
+    }
+  });
+}
+
+// 2. Setup attachment trigger
+if (attachBtn) {
+  attachBtn.addEventListener('click', () => {
+    if (!currentRoom) {
+      addSystemMsg('You must match with someone to share media!');
+      return;
+    }
+    mediaFileInput.click();
+  });
+}
+
+if (mediaFileInput) {
+  mediaFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    // File limit: 10MB
+    if (file.size > 10 * 1024 * 1024) {
+      addSystemMsg('File size exceeds the 10MB security limit!');
+      mediaFileInput.value = '';
+      return;
+    }
+
+    selectedFile = file;
+    selectedFileType = file.type.startsWith('video/') ? 'video' : 'image';
+
+    // Open upload settings modal
+    previewPlaceholder.innerHTML = '<div class="media-loading-spinner"></div>';
+    mediaPreviewModal.style.display = 'flex';
+    sendMediaConfirmBtn.disabled = true;
+
+    // Build local thumbnail
+    generatedThumbnailBlob = await generateThumbnail(file, selectedFileType);
+
+    // Show preview
+    previewPlaceholder.innerHTML = '';
+    const localUrl = URL.createObjectURL(file);
+    if (selectedFileType === 'image') {
+      const img = document.createElement('img');
+      img.src = localUrl;
+      previewPlaceholder.appendChild(img);
+    } else {
+      const video = document.createElement('video');
+      video.src = localUrl;
+      video.controls = true;
+      video.muted = true;
+      video.playsInline = true;
+      previewPlaceholder.appendChild(video);
+    }
+
+    sendMediaConfirmBtn.disabled = false;
+  });
+}
+
+if (closePreviewBtn) {
+  closePreviewBtn.addEventListener('click', () => {
+    mediaPreviewModal.style.display = 'none';
+    mediaFileInput.value = '';
+    selectedFile = null;
+    generatedThumbnailBlob = null;
+  });
+}
+
+// 3. Confirm media transmission
+if (sendMediaConfirmBtn) {
+  sendMediaConfirmBtn.addEventListener('click', async () => {
+    if (!selectedFile || !currentRoom) return;
+
+    sendMediaConfirmBtn.disabled = true;
+    mediaUploadProgress.style.display = 'block';
+    progressBarFill.style.width = '0%';
+    progressText.textContent = 'Encrypting & uploading...';
+
+    const formData = new FormData();
+    formData.append('media', selectedFile);
+    if (generatedThumbnailBlob) {
+      formData.append('thumbnail', generatedThumbnailBlob, 'thumbnail.jpg');
+    }
+    formData.append('viewOnce', mediaViewOnceCheckbox.checked);
+    formData.append('expiry', mediaExpirySelect.value);
+    formData.append('senderSocketId', socket.id);
+    formData.append('roomId', currentRoom);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/media/upload', true);
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) {
+        const pct = Math.round((e.loaded / e.total) * 100);
+        progressBarFill.style.width = pct + '%';
+        progressText.textContent = `Uploading... ${pct}%`;
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status === 200) {
+        const response = JSON.parse(xhr.responseText);
+        
+        mediaPreviewModal.style.display = 'none';
+        mediaFileInput.value = '';
+        selectedFile = null;
+        generatedThumbnailBlob = null;
+        mediaUploadProgress.style.display = 'none';
+
+        // Emit over sockets
+        sendMediaMessage({
+          mediaId: response.mediaId,
+          type: selectedFileType,
+          viewOnce: response.viewOnce,
+          nsfw: response.nsfw,
+          thumbnailUrl: response.thumbnailUrl
+        });
+      } else {
+        let errText = 'Upload rejected.';
+        try {
+          const resp = JSON.parse(xhr.responseText);
+          if (resp.error) errText = resp.error;
+        } catch (err) {}
+        addSystemMsg(`⚠️ ${errText}`);
+        sendMediaConfirmBtn.disabled = false;
+        mediaUploadProgress.style.display = 'none';
+      }
+    };
+
+    xhr.onerror = () => {
+      addSystemMsg('⚠️ Upload failed. Connection error.');
+      sendMediaConfirmBtn.disabled = false;
+      mediaUploadProgress.style.display = 'none';
+    };
+
+    xhr.send(formData);
+  });
+}
+
+function sendMediaMessage(mediaData) {
+  const id = Math.random().toString(36).substr(2, 9);
+  const isAnonymous = !document.getElementById('profile-toggle')?.checked;
+
+  socket.emit('send_message', {
+    roomId: currentRoom,
+    message: '',
+    anonymous: isAnonymous,
+    id,
+    media: {
+      id: mediaData.mediaId,
+      type: mediaData.type,
+      viewOnce: mediaData.viewOnce,
+      nsfw: mediaData.nsfw,
+      thumbnailUrl: mediaData.thumbnailUrl
+    }
+  });
+
+  addMessage(id, '', 'out', isAnonymous, Date.now(), null, {
+    id: mediaData.mediaId,
+    type: mediaData.type,
+    viewOnce: mediaData.viewOnce,
+    nsfw: mediaData.nsfw,
+    thumbnailUrl: mediaData.thumbnailUrl
+  });
+}
+
+// 4. Open fullscreen viewer
+function openMediaViewer(mediaId, type, viewOnce, direction) {
+  if (isViewingActive) return;
+  isViewingActive = true;
+  activeViewMediaId = mediaId;
+  activeViewDirection = direction;
+  activeViewTimeLeft = 10;
+
+  // Flush legacy displays
+  const existingMedia = mediaViewerBody.querySelector('img, video');
+  if (existingMedia) existingMedia.remove();
+
+  screenshotWarning.style.display = 'none';
+  mediaViewerBody.classList.remove('blurred');
+  viewerSpinner.style.display = 'block';
+  mediaViewerOverlay.style.display = 'flex';
+
+  viewerTitle.textContent = type === 'video' ? '🎥 Video' : '📸 Photo';
+  viewerSenderName.textContent = direction === 'in' ? 'Stranger' : 'You';
+  viewerInstructions.textContent = "Press and hold to view";
+  
+  // Set initial timer text
+  viewerTimerText.textContent = '10s';
+  timerProgressCircle.style.strokeDashoffset = '0';
+
+  // Fetch as Blob
+  fetch(`/api/media/view/${mediaId}`)
+    .then(async (res) => {
+      if (!res.ok) {
+        throw new Error('Media viewed or expired.');
+      }
+      return res.blob();
+    })
+    .then((blob) => {
+      viewerSpinner.style.display = 'none';
+      const objUrl = URL.createObjectURL(blob);
+      activeViewMediaUrl = objUrl;
+
+      let mediaEl;
+      if (type === 'video') {
+        mediaEl = document.createElement('video');
+        mediaEl.src = objUrl;
+        mediaEl.muted = false;
+        mediaEl.playsInline = true;
+        mediaEl.autoplay = false;
+      } else {
+        mediaEl = document.createElement('img');
+        mediaEl.src = objUrl;
+      }
+
+      // Security blockings
+      mediaEl.addEventListener('contextmenu', e => e.preventDefault());
+      mediaEl.addEventListener('dragstart', e => e.preventDefault());
+      mediaEl.style.pointerEvents = 'none';
+
+      mediaViewerBody.appendChild(mediaEl);
+      mediaViewerBody.classList.add('blurred'); // start blurred until held
+
+      if (direction === 'in') {
+        socket.emit('media_opened', { roomId: currentRoom, mediaId });
+      }
+
+      markMediaAsOpened(mediaId);
+      setupHoldToViewListeners();
+    })
+    .catch((err) => {
+      addSystemMsg('⚠️ Media unavailable.');
+      closeMediaViewer();
+    });
+}
+
+function setupHoldToViewListeners() {
+  const startHold = (e) => {
+    if (e) e.preventDefault();
+    if (!isViewingActive || !activeViewMediaUrl) return;
+
+    const video = mediaViewerBody.querySelector('video');
+    if (video) video.play().catch(()=>{});
+
+    if (!activeViewTimer) {
+      startViewerTimer();
+    }
+
+    viewerInstructions.textContent = "Keep holding to view...";
+    mediaViewerBody.classList.remove('blurred');
+  };
+
+  const endHold = (e) => {
+    if (e) e.preventDefault();
+    if (screenshotWarning.style.display === 'flex') return;
+
+    const video = mediaViewerBody.querySelector('video');
+    if (video) video.pause();
+
+    mediaViewerBody.classList.add('blurred');
+    viewerInstructions.textContent = "Press and hold to view";
+  };
+
+  // Bind pointer and touch events
+  mediaViewerOverlay.addEventListener('mousedown', startHold);
+  mediaViewerOverlay.addEventListener('mouseup', endHold);
+  mediaViewerOverlay.addEventListener('mouseleave', endHold);
+
+  mediaViewerOverlay.addEventListener('touchstart', startHold, { passive: false });
+  mediaViewerOverlay.addEventListener('touchend', endHold, { passive: false });
+}
+
+function startViewerTimer() {
+  const duration = 10;
+  activeViewTimeLeft = duration;
+  activeViewTimer = true;
+
+  const totalLength = 62.8;
+
+  activeViewProgressInterval = setInterval(() => {
+    // Only decrement timer while they are actively holding (unblurred)
+    if (mediaViewerBody.classList.contains('blurred')) return;
+
+    activeViewTimeLeft -= 0.1;
+    activeViewTimeLeft = Math.max(0, activeViewTimeLeft);
+    viewerTimerText.textContent = `${Math.ceil(activeViewTimeLeft)}s`;
+
+    const offset = totalLength - (activeViewTimeLeft / duration) * totalLength;
+    timerProgressCircle.style.strokeDashoffset = offset;
+
+    if (activeViewTimeLeft <= 0) {
+      clearInterval(activeViewProgressInterval);
+      closeMediaViewer();
+    }
+  }, 100);
+}
+
+function closeMediaViewer() {
+  isViewingActive = false;
+  clearInterval(activeViewProgressInterval);
+  activeViewProgressInterval = null;
+  activeViewTimer = null;
+
+  if (activeViewMediaUrl) {
+    URL.revokeObjectURL(activeViewMediaUrl);
+    activeViewMediaUrl = null;
+  }
+
+  mediaViewerOverlay.style.display = 'none';
+
+  if (activeViewMediaId) {
+    markMediaAsOpened(activeViewMediaId);
+    activeViewMediaId = null;
+  }
+}
+
+function markMediaAsOpened(mediaId) {
+  const bubble = document.getElementById(`media-bubble-${mediaId}`);
+  if (!bubble) return;
+
+  bubble.classList.add('viewed');
+  const actionText = document.getElementById(`action-text-${mediaId}`);
+  if (actionText) actionText.textContent = 'Opened';
+
+  const playIcon = bubble.querySelector('.media-play-icon');
+  if (playIcon) playIcon.textContent = '📂';
+
+  // Strip click listener by cloning bubble
+  const cloned = bubble.cloneNode(true);
+  bubble.parentNode.replaceChild(cloned, bubble);
+}
+
+// 5. Threat Defense: Screenshot detection via blurring and OS hooks
+window.addEventListener('blur', () => {
+  if (isViewingActive && activeViewMediaUrl && activeViewDirection === 'in') {
+    handleScreenshotViolation();
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (!isViewingActive) return;
+
+  const isMacScreenshot = e.metaKey && e.shiftKey && ['3', '4', '5'].includes(e.key);
+  const isWinScreenshot = e.key === 'PrintScreen' || e.keyCode === 44;
+
+  if (isWinScreenshot || isMacScreenshot) {
+    e.preventDefault();
+    handleScreenshotViolation();
+  }
+});
+
+function handleScreenshotViolation() {
+  if (!isViewingActive || !activeViewMediaId) return;
+
+  mediaViewerBody.classList.add('blurred');
+  screenshotWarning.style.display = 'flex';
+
+  if (activeViewDirection === 'in') {
+    socket.emit('media_screenshot', { roomId: currentRoom, mediaId: activeViewMediaId });
+  }
+}
+
+if (warningDismissBtn) {
+  warningDismissBtn.addEventListener('click', () => {
+    closeMediaViewer();
+  });
+}
+
+// 6. Abuse reporting controls
+if (reportMediaFlagBtn) {
+  reportMediaFlagBtn.addEventListener('click', () => {
+    if (!activeViewMediaId) return;
+    mediaToReport = activeViewMediaId;
+    mediaViewerBody.classList.add('blurred');
+    document.getElementById('abuse-report-modal').style.display = 'flex';
+  });
+}
+
+const closeReportBtn = document.getElementById('close-report-btn');
+if (closeReportBtn) {
+  closeReportBtn.addEventListener('click', () => {
+    document.getElementById('abuse-report-modal').style.display = 'none';
+    mediaToReport = null;
+  });
+}
+
+const submitReportBtn = document.getElementById('submit-report-btn');
+if (submitReportBtn) {
+  submitReportBtn.addEventListener('click', () => {
+    if (!mediaToReport) return;
+
+    const checked = document.querySelector('input[name="report-reason"]:checked');
+    const reason = checked ? checked.value : 'nsfw';
+
+    fetch('/api/media/report', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        mediaId: mediaToReport,
+        reason: `Reported for: ${reason}`
+      })
+    })
+    .then(res => res.json())
+    .then(data => {
+      addSystemMsg('🚩 Media reported successfully. Thank you.');
+      document.getElementById('abuse-report-modal').style.display = 'none';
+      closeMediaViewer();
+    })
+    .catch(err => {
+      addSystemMsg('⚠️ Failed to submit report.');
+    });
+  });
+}
+

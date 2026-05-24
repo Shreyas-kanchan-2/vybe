@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vybe Admin Moderation Dashboard</title>
+  <!-- Typography & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --bg: #050505;
+      --card: #121212;
+      --border: rgba(255, 255, 255, 0.08);
+      --white: #ffffff;
+      --muted: #8e8e93;
+      --acid: #caff00;
+      --coral: #ff4d6d;
+      --blue: #00bfff;
+      --green: #4ade80;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--white);
+      font-family: 'DM Sans', sans-serif;
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    h1, h2, h3, h4 {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+    }
+
+    /* ── AUTH SHIELD ── */
+    #auth-shield {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 10000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .auth-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      width: 100%;
+      max-width: 400px;
+      padding: 32px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      text-align: center;
+    }
+
+    .auth-logo {
+      font-size: 32px;
+      letter-spacing: -1px;
+      color: var(--acid);
+      text-shadow: 0 0 16px rgba(202,255,0,0.3);
+    }
+
+    .auth-inputs {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .auth-input {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      color: var(--white);
+      padding: 14px 18px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .auth-input:focus {
+      border-color: var(--acid);
+    }
+
+    .auth-btn {
+      background: var(--acid);
+      color: #000;
+      border: none;
+      padding: 16px;
+      border-radius: 100px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .auth-btn:hover {
+      transform: scale(1.02);
+      box-shadow: 0 0 20px rgba(202,255,0,0.4);
+    }
+
+    /* ── DASHBOARD LAYOUT ── */
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo-container h1 {
+      font-size: 22px;
+      color: var(--white);
+    }
+    .badge-admin {
+      background: rgba(202,255,0,0.15);
+      border: 1px solid var(--acid);
+      color: var(--acid);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 100px;
+      text-transform: uppercase;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    .logout-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 16px;
+      border-radius: 100px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 13px;
+    }
+    .logout-btn:hover {
+      color: var(--coral);
+      border-color: var(--coral);
+    }
+
+    main {
+      padding: 40px;
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 20px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .stat-card .label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+    }
+    .stat-card .value {
+      font-size: 32px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+    }
+    .stat-card .value.green { color: var(--green); }
+    .stat-card .value.blue { color: var(--blue); }
+    .stat-card .value.coral { color: var(--coral); }
+    .stat-card .value.acid { color: var(--acid); }
+
+    /* Moderation Sections */
+    .mod-section-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 32px;
+    }
+    @media (max-width: 1024px) {
+      .mod-section-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .panel h2 {
+      font-size: 18px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Media Moderation Feed */
+    .media-feed {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+      max-height: 600px;
+      overflow-y: auto;
+      padding-right: 8px;
+    }
+
+    .media-card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+    }
+    .media-card.flagged {
+      border-color: rgba(255, 77, 109, 0.4);
+      background: rgba(255, 77, 109, 0.02);
+    }
+    
+    .admin-preview-container {
+      width: 100%;
+      aspect-ratio: 4/3;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .admin-preview-container img, .admin-preview-container video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .blur-shield {
+      position: absolute;
+      inset: 0;
+      background: rgba(18,18,18,0.92);
+      backdrop-filter: blur(15px);
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .blur-shield.unshielded {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .nsfw-badge-pill {
+      background: var(--coral);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 100px;
+      text-transform: uppercase;
+    }
+
+    .media-details {
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: var(--muted);
+    }
+    .media-details strong {
+      color: var(--white);
+    }
+
+    .media-card-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-action-small {
+      flex: 1;
+      padding: 8px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      text-align: center;
+      transition: all 0.2s;
+    }
+    .btn-delete {
+      background: rgba(255, 77, 109, 0.15);
+      color: var(--coral);
+    }
+    .btn-delete:hover {
+      background: var(--coral);
+      color: #fff;
+    }
+    .btn-ban {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--white);
+      border: 1px solid var(--border);
+    }
+    .btn-ban:hover {
+      background: var(--white);
+      color: #000;
+    }
+
+    /* Reports / Bans Log */
+    .logs-container {
+      max-height: 600px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 8px;
+    }
+
+    .log-item {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      padding: 12px 16px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+    }
+    .log-item-header {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+    }
+    .log-reason {
+      color: var(--muted);
+    }
+
+    /* Custom form */
+    .quick-ban-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Loading overlay */
+    .dashboard-loading {
+      text-align: center;
+      padding: 48px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- AUTHENTICATION DIALOG -->
+  <div id="auth-shield">
+    <div class="auth-card">
+      <div class="auth-logo">VYBE // ADMIN</div>
+      <p class="auth-desc" style="font-size: 13px; color: var(--muted);">Authentication required to access moderation shield.</p>
+      <div class="auth-inputs">
+        <input type="text" id="auth-username" class="auth-input" placeholder="Admin Username" autocomplete="off" />
+        <input type="password" id="auth-password" class="auth-input" placeholder="Security Password" />
+      </div>
+      <button class="auth-btn" id="auth-submit-btn">Authorize Access</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD WRAPPER -->
+  <header>
+    <div class="logo-container">
+      <h1>VYBE</h1>
+      <span class="badge-admin">Security Hub</span>
+    </div>
+    <div class="header-actions">
+      <span id="refresh-status" style="font-size: 11px; color: var(--muted);">Updating automatically...</span>
+      <button class="logout-btn" id="logout-btn">Revoke Auth</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- System Diagnostics -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="label">Matched Rooms</span>
+        <span class="value green" id="stat-active-rooms">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="label">Queue Waiting</span>
+        <span class="value blue" id="stat-search-queue">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="label">Total Connections</span>
+        <span class="value acid" id="stat-total-users">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="label">Active Media Files</span>
+        <span class="value coral" id="stat-media-files">0</span>
+      </div>
+    </div>
+
+    <!-- Main Moderation Workstations -->
+    <div class="mod-section-grid">
+      <!-- Media Moderation Feed -->
+      <div class="panel">
+        <h2>
+          <span>Live / Flagged Media Reviews</span>
+          <span style="font-size:12px; font-weight:normal; color:var(--muted);">Tap previews to inspect. View-once files will show thumbnails only.</span>
+        </h2>
+        <div id="media-feed" class="media-feed">
+          <div class="dashboard-loading">No media objects in server memory.</div>
+        </div>
+      </div>
+
+      <!-- User Ban & Logs Workstation -->
+      <div class="panel">
+        <h2>Bans & Violations Log</h2>
+        
+        <div class="quick-ban-form">
+          <h3 style="font-size: 13px; text-transform:uppercase; color:var(--muted); margin-bottom: 4px;">Quick IP Ban</h3>
+          <input type="text" id="ban-ip" class="auth-input" style="padding: 10px 14px; font-size:13px;" placeholder="IP Address (e.g. ::1)" />
+          <input type="text" id="ban-reason" class="auth-input" style="padding: 10px 14px; font-size:13px;" placeholder="Reason" />
+          <button class="auth-btn" style="padding:10px; font-size:13px;" id="ban-submit-btn">Execute Ban Hammer 🔨</button>
+        </div>
+        
+        <h3 style="font-size: 13px; text-transform:uppercase; color:var(--muted); margin-top: 10px; border-top: 1px solid var(--border); padding-top: 16px;">Abuse Reports</h3>
+        <div id="reports-log" class="logs-container">
+          <div class="dashboard-loading" style="padding:20px;">No abuse reports logged.</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let authToken = localStorage.getItem('vybe_admin_token') || '';
+
+    if (authToken) {
+      document.getElementById('auth-shield').style.display = 'none';
+      startDashboardUpdates();
+    }
+
+    // Auth submit handler
+    document.getElementById('auth-submit-btn').addEventListener('click', () => {
+      const username = document.getElementById('auth-username').value.trim();
+      const password = document.getElementById('auth-password').value;
+
+      fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      })
+      .then(res => {
+        if (!res.ok) throw new Error('Invalid credentials');
+        return res.json();
+      })
+      .then(data => {
+        authToken = data.token;
+        localStorage.setItem('vybe_admin_token', authToken);
+        document.getElementById('auth-shield').style.display = 'none';
+        startDashboardUpdates();
+      })
+      .catch(err => {
+        alert(err.message);
+      });
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      authToken = '';
+      localStorage.removeItem('vybe_admin_token');
+      document.getElementById('auth-shield').style.display = 'flex';
+      location.reload();
+    });
+
+    let updateInterval = null;
+
+    function startDashboardUpdates() {
+      fetchStats();
+      updateInterval = setInterval(fetchStats, 5000); // refresh every 5 seconds
+    }
+
+    function fetchStats() {
+      if (!authToken) return;
+
+      fetch('/api/admin/stats', {
+        headers: { 'Authorization': `Bearer ${authToken}` }
+      })
+      .then(res => {
+        if (res.status === 401) {
+          // Token expired / invalid
+          clearInterval(updateInterval);
+          localStorage.removeItem('vybe_admin_token');
+          document.getElementById('auth-shield').style.display = 'flex';
+          throw new Error('Session unauthorized');
+        }
+        return res.json();
+      })
+      .then(data => {
+        // Render stats
+        document.getElementById('stat-active-rooms').textContent = data.matchmakerStats?.activeRooms || 0;
+        document.getElementById('stat-search-queue').textContent = data.matchmakerStats?.queueLength || 0;
+        document.getElementById('stat-total-users').textContent = data.matchmakerStats?.totalConnections || 0;
+        document.getElementById('stat-media-files').textContent = data.mediaRecords?.length || 0;
+
+        renderMediaFeed(data.mediaRecords || []);
+        renderReportsLog(data.reports || []);
+      })
+      .catch(err => {
+        console.error(err);
+      });
+    }
+
+    function renderMediaFeed(records) {
+      const feed = document.getElementById('media-feed');
+      if (records.length === 0) {
+        feed.innerHTML = '<div class="dashboard-loading">No media objects in server memory.</div>';
+        return;
+      }
+
+      feed.innerHTML = '';
+      records.forEach(m => {
+        const card = document.createElement('div');
+        card.className = `media-card ${m.reported ? 'flagged' : ''}`;
+        
+        // Show thumbnail preview safely
+        const previewUrl = `/api/media/thumbnail/${m.id}`;
+        
+        let fileTypeLabel = m.mimeType.startsWith('video/') ? '🎥 Video' : '📸 Photo';
+        let statusBadge = m.status;
+        let scorePercent = m.nsfwScore ? Math.round(m.nsfwScore * 100) : 0;
+        
+        let blurShieldHtml = '';
+        if (m.nsfw) {
+          blurShieldHtml = `
+            <div class="blur-shield" onclick="unshield(this)">
+              <span class="nsfw-badge-pill">NSFW Flagged</span>
+              <span style="font-size:10px; color:var(--muted);">${scorePercent}% Skin Density</span>
+              <span style="font-size:10px; text-decoration:underline;">Click to reveal</span>
+            </div>
+          `;
+        } else {
+          blurShieldHtml = `
+            <div class="blur-shield" onclick="unshield(this)">
+              <span style="font-size:10px; color:var(--muted);">${scorePercent}% Skin Density</span>
+              <span style="font-size:10px; text-decoration:underline;">Click to reveal</span>
+            </div>
+          `;
+        }
+
+        card.innerHTML = `
+          <div class="admin-preview-container">
+            ${blurShieldHtml}
+            <img src="${previewUrl}" alt="Preview" onerror="this.onerror=null; this.src='https://placehold.co/150?text=Expired+or+Deleted';" />
+          </div>
+          <div class="media-details">
+            <div>Type: <strong>${fileTypeLabel}</strong></div>
+            <div>Mode: <strong>${m.viewOnce ? 'View Once' : 'Temporary'}</strong></div>
+            <div>Status: <strong style="color:${m.status === 'reported' ? 'var(--coral)' : 'var(--green)'}">${statusBadge}</strong></div>
+            <div>NSFW Skin Ratio: <strong>${scorePercent}%</strong></div>
+          </div>
+          <div class="media-card-actions">
+            <button class="btn-action-small btn-delete" onclick="deleteMedia('${m.id}')">Delete 🗑️</button>
+          </div>
+        `;
+        feed.appendChild(card);
+      });
+    }
+
+    function unshield(shieldEl) {
+      shieldEl.classList.add('unshielded');
+    }
+
+    function renderReportsLog(reports) {
+      const log = document.getElementById('reports-log');
+      if (reports.length === 0) {
+        log.innerHTML = '<div class="dashboard-loading" style="padding:20px;">No abuse reports logged.</div>';
+        return;
+      }
+
+      log.innerHTML = '';
+      reports.forEach(r => {
+        const item = document.createElement('div');
+        item.className = 'log-item';
+        
+        const dateStr = new Date(r.timestamp || Date.now()).toLocaleTimeString();
+        
+        item.innerHTML = `
+          <div class="log-item-header">
+            <span style="color:var(--coral);">🚩 Violation IP: ${r.offenderIp}</span>
+            <span style="font-size:11px; color:var(--muted);">${dateStr}</span>
+          </div>
+          <div class="log-reason">${r.reason}</div>
+          <div style="display:flex; gap:10px; margin-top:8px;">
+            <button class="btn-action-small btn-ban" style="padding:4px 8px; font-size:10px;" onclick="banIp('${r.offenderIp}', '${r.reason}')">Ban User IP 🔨</button>
+          </div>
+        `;
+        log.appendChild(item);
+      });
+    }
+
+    function deleteMedia(mediaId) {
+      if (!confirm('Are you sure you want to permanently delete this media from the server?')) return;
+
+      fetch('/api/admin/delete-media', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ mediaId })
+      })
+      .then(res => res.json())
+      .then(data => {
+        alert(data.message);
+        fetchStats();
+      })
+      .catch(err => alert(err.message));
+    }
+
+    function banIp(ip, reason) {
+      if (!confirm(`Are you sure you want to ban IP: ${ip}?`)) return;
+
+      fetch('/api/admin/ban', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ ip, reason })
+      })
+      .then(res => res.json())
+      .then(data => {
+        alert(data.message);
+        fetchStats();
+      })
+      .catch(err => alert(err.message));
+    }
+
+    // Manual Quick Ban
+    document.getElementById('ban-submit-btn').addEventListener('click', () => {
+      const ip = document.getElementById('ban-ip').value.trim();
+      const reason = document.getElementById('ban-reason').value.trim();
+
+      if (!ip) {
+        alert('IP address is required');
+        return;
+      }
+
+      banIp(ip, reason || 'Banned manually via quick form');
+      document.getElementById('ban-ip').value = '';
+      document.getElementById('ban-reason').value = '';
+    });
+  </script>
+</body>
+</html>
