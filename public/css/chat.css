@@ -487,38 +487,86 @@ body {
   40% { transform: translateY(-4px); opacity: 1; }
 }
 
-.input-row { display: flex; gap: 10px; align-items: flex-end; }
+.input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+}
+
+.message-pill-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  background: #121212;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 2px 10px;
+  gap: 2px;
+  min-width: 0;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.message-pill-container:focus-within {
+  border-color: rgba(202, 255, 0, 0.35);
+  box-shadow: 0 0 10px rgba(202, 255, 0, 0.1);
+}
+
+.pill-icon-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: color 0.2s, transform 0.15s;
+}
+
+.pill-icon-btn:hover {
+  color: var(--white);
+  transform: scale(1.08);
+}
+
+.pill-icon-btn:active {
+  transform: scale(0.92);
+}
 
 #message-input {
   flex: 1;
-  background: var(--card);
-  border: 1px solid var(--border);
+  background: transparent !important;
+  border: none !important;
   color: var(--white);
-  padding: 14px 18px;
-  border-radius: 24px;
+  padding: 10px 4px;
   font-family: 'DM Sans', sans-serif;
   font-size: 15px;
-  outline: none;
-  transition: border-color 0.2s;
-  resize: none;
+  outline: none !important;
+  box-shadow: none !important;
+  min-width: 0;
 }
-#message-input::placeholder { color: #444; }
-#message-input:focus { border-color: rgba(202,255,0,0.3); }
+#message-input::placeholder { color: #555; }
 
 .send-btn {
-  width: 46px; height: 46px;
+  width: 44px;
+  height: 44px;
   background: var(--acid);
   color: var(--black);
   border: none;
   border-radius: 50%;
   font-family: 'Syne', sans-serif;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
   cursor: pointer;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   transition: transform 0.15s, box-shadow 0.15s;
 }
-.send-btn:hover { transform: scale(1.08); box-shadow: 0 0 20px rgba(202,255,0,0.3); }
+.send-btn:hover { transform: scale(1.06); box-shadow: 0 0 15px rgba(202,255,0,0.3); }
 
 /* ── NEXT BUTTON (bottom-left, beside input) ── */
 .next-btn {
@@ -692,7 +740,9 @@ body {
   .mood-pill, .mode-pill { padding: 8px 14px; font-size: 13px; }
   .msg-bubble { font-size: 14px; padding: 10px 14px; }
   .reaction-btn { font-size: 18px; padding: 4px; }
-  #message-input { font-size: 14px; padding: 12px 14px; }
+  .message-pill-container { padding: 2px 8px; gap: 2px; }
+  .pill-icon-btn { font-size: 16px; padding: 4px; }
+  #message-input { font-size: 14px; padding: 8px 2px; }
   .send-btn { width: 40px; height: 40px; font-size: 18px; }
   .typing-indicator { height: 24px; }
   /* On mobile, less side padding (hover buttons hidden anyway) */
@@ -1030,30 +1080,7 @@ body {
    VIEW ONCE MEDIA SHARING STYLES
 ═══════════════════════════════════════════════════════════════ */
 
-/* ── MEDIA ATTACH BUTTON ── */
-.attach-btn {
-  background: var(--card);
-  border: 1px solid var(--border);
-  color: var(--white);
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  font-size: 20px;
-  cursor: pointer;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.attach-btn:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: var(--acid);
-  transform: scale(1.05);
-}
-.attach-btn:active {
-  transform: scale(0.95);
-}
+/* ── MEDIA ATTACH BUTTON (now styled via .pill-icon-btn) ── */
 
 /* ── MEDIA MESSAGES BUBBLES ── */
 .msg-bubble-media {

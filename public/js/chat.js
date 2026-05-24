@@ -986,7 +986,50 @@ async function generateThumbnail(file, type) {
   });
 }
 
-// 2. Setup attachment trigger
+// 2. Setup attachment triggers
+const cameraBtn = document.getElementById('camera-btn');
+const cameraFileInput = document.getElementById('camera-file-input');
+
+async function handleFileSelected(file, inputEl) {
+  if (!file) return;
+
+  // File limit: 10MB
+  if (file.size > 10 * 1024 * 1024) {
+    addSystemMsg('File size exceeds the 10MB security limit!');
+    if (inputEl) inputEl.value = '';
+    return;
+  }
+
+  selectedFile = file;
+  selectedFileType = file.type.startsWith('video/') ? 'video' : 'image';
+
+  // Open upload settings modal
+  previewPlaceholder.innerHTML = '<div class="media-loading-spinner"></div>';
+  mediaPreviewModal.style.display = 'flex';
+  sendMediaConfirmBtn.disabled = true;
+
+  // Build local thumbnail
+  generatedThumbnailBlob = await generateThumbnail(file, selectedFileType);
+
+  // Show preview
+  previewPlaceholder.innerHTML = '';
+  const localUrl = URL.createObjectURL(file);
+  if (selectedFileType === 'image') {
+    const img = document.createElement('img');
+    img.src = localUrl;
+    previewPlaceholder.appendChild(img);
+  } else {
+    const video = document.createElement('video');
+    video.src = localUrl;
+    video.controls = true;
+    video.muted = true;
+    video.playsInline = true;
+    previewPlaceholder.appendChild(video);
+  }
+
+  sendMediaConfirmBtn.disabled = false;
+}
+
 if (attachBtn) {
   attachBtn.addEventListener('click', () => {
     if (!currentRoom) {
@@ -997,46 +1040,31 @@ if (attachBtn) {
   });
 }
 
+if (cameraBtn) {
+  cameraBtn.addEventListener('click', () => {
+    if (!currentRoom) {
+      addSystemMsg('You must match with someone to share media!');
+      return;
+    }
+    if (cameraFileInput) {
+      cameraFileInput.click();
+    } else {
+      mediaFileInput.click();
+    }
+  });
+}
+
 if (mediaFileInput) {
   mediaFileInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
-    if (!file) return;
+    await handleFileSelected(file, mediaFileInput);
+  });
+}
 
-    // File limit: 10MB
-    if (file.size > 10 * 1024 * 1024) {
-      addSystemMsg('File size exceeds the 10MB security limit!');
-      mediaFileInput.value = '';
-      return;
-    }
-
-    selectedFile = file;
-    selectedFileType = file.type.startsWith('video/') ? 'video' : 'image';
-
-    // Open upload settings modal
-    previewPlaceholder.innerHTML = '<div class="media-loading-spinner"></div>';
-    mediaPreviewModal.style.display = 'flex';
-    sendMediaConfirmBtn.disabled = true;
-
-    // Build local thumbnail
-    generatedThumbnailBlob = await generateThumbnail(file, selectedFileType);
-
-    // Show preview
-    previewPlaceholder.innerHTML = '';
-    const localUrl = URL.createObjectURL(file);
-    if (selectedFileType === 'image') {
-      const img = document.createElement('img');
-      img.src = localUrl;
-      previewPlaceholder.appendChild(img);
-    } else {
-      const video = document.createElement('video');
-      video.src = localUrl;
-      video.controls = true;
-      video.muted = true;
-      video.playsInline = true;
-      previewPlaceholder.appendChild(video);
-    }
-
-    sendMediaConfirmBtn.disabled = false;
+if (cameraFileInput) {
+  cameraFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    await handleFileSelected(file, cameraFileInput);
   });
 }
 
@@ -1044,6 +1072,7 @@ if (closePreviewBtn) {
   closePreviewBtn.addEventListener('click', () => {
     mediaPreviewModal.style.display = 'none';
     mediaFileInput.value = '';
+    if (cameraFileInput) cameraFileInput.value = '';
     selectedFile = null;
     generatedThumbnailBlob = null;
   });
@@ -1086,6 +1115,7 @@ if (sendMediaConfirmBtn) {
         
         mediaPreviewModal.style.display = 'none';
         mediaFileInput.value = '';
+        if (cameraFileInput) cameraFileInput.value = '';
         selectedFile = null;
         generatedThumbnailBlob = null;
         mediaUploadProgress.style.display = 'none';
