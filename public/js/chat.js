@@ -987,16 +987,13 @@ async function generateThumbnail(file, type) {
 }
 
 // 2. Setup attachment triggers
-const cameraBtn = document.getElementById('camera-btn');
-const cameraFileInput = document.getElementById('camera-file-input');
-
-async function handleFileSelected(file, inputEl) {
+async function handleFileSelected(file) {
   if (!file) return;
 
   // File limit: 10MB
   if (file.size > 10 * 1024 * 1024) {
     addSystemMsg('File size exceeds the 10MB security limit!');
-    if (inputEl) inputEl.value = '';
+    if (mediaFileInput) mediaFileInput.value = '';
     return;
   }
 
@@ -1040,31 +1037,10 @@ if (attachBtn) {
   });
 }
 
-if (cameraBtn) {
-  cameraBtn.addEventListener('click', () => {
-    if (!currentRoom) {
-      addSystemMsg('You must match with someone to share media!');
-      return;
-    }
-    if (cameraFileInput) {
-      cameraFileInput.click();
-    } else {
-      mediaFileInput.click();
-    }
-  });
-}
-
 if (mediaFileInput) {
   mediaFileInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
-    await handleFileSelected(file, mediaFileInput);
-  });
-}
-
-if (cameraFileInput) {
-  cameraFileInput.addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    await handleFileSelected(file, cameraFileInput);
+    await handleFileSelected(file);
   });
 }
 
@@ -1072,7 +1048,6 @@ if (closePreviewBtn) {
   closePreviewBtn.addEventListener('click', () => {
     mediaPreviewModal.style.display = 'none';
     mediaFileInput.value = '';
-    if (cameraFileInput) cameraFileInput.value = '';
     selectedFile = null;
     generatedThumbnailBlob = null;
   });
@@ -1115,7 +1090,6 @@ if (sendMediaConfirmBtn) {
         
         mediaPreviewModal.style.display = 'none';
         mediaFileInput.value = '';
-        if (cameraFileInput) cameraFileInput.value = '';
         selectedFile = null;
         generatedThumbnailBlob = null;
         mediaUploadProgress.style.display = 'none';
