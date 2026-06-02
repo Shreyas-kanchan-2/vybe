@@ -80,7 +80,7 @@ app.get('/api/waitlist/count', (req, res) => {
 // ─── VIEW ONCE MEDIA SYSTEM ──────────────────────────────────────
 const multer = require('multer');
 const fs = require('fs');
-const { registerMedia, getMedia, viewMedia, reportMedia, deleteMediaPermanently, getAllMediaRecords, UPLOAD_DIR } = require('./mediaStore');
+const { registerMedia, getMedia, viewMedia, atomicViewMedia, setRecipient, reportMedia, deleteMediaPermanently, getAllMediaRecords, UPLOAD_DIR } = require('./mediaStore');
 const { analyzeImage } = require('./nsfwDetector');
 const { banUser, reportsLog, isBanned } = require('./moderation');
 
@@ -187,11 +187,96 @@ app.get('/api/media/thumbnail/:mediaId', (req, res) => {
   res.sendFile(path.resolve(media.thumbnailPath));
 });
 
-// 3. View Media endpoint (Reads file into memory & unlinks immediately to prevent locking/EPERM on Windows)
+// 3. View Media endpoint
+// For viewOnce media: requester must pass ?sid=<socketId>.
+// Returns:
+//   200 — authorized, streams media (view consumed atomically)
+//   403 — sender tried to view their own viewOnce media
+//   403 — requester is not the intended recipient
+//   410 — media already viewed
+//   404 — not found / expired
 app.get('/api/media/view/:mediaId', (req, res) => {
   const mediaId = req.params.mediaId;
   const media = getMedia(mediaId);
-  if (!media || !media.filePath) {
+
+  if (!media) {
+    return res.status(404).send('Media not found or expired.');
+  }
+
+  // ── viewOnce: enforce server-side authorization ──────────────────
+  if (media.viewOnce) {
+    // Already viewed (file deleted, record still in store for reference)
+    if (media.viewed) {
+      return res.status(410).json({ error: 'already_viewed' });
+    }
+
+    if (!media.filePath) {
+      return res.status(404).send('Media not found or expired.');
+    }
+
+    const requesterSocketId = req.query.sid || '';
+
+    // atomicViewMedia returns a string for denied states,
+    // or { result:'ok', filePath, thumbnailPath, mimeType } for authorized.
+    const authResult = atomicViewMedia(mediaId, requesterSocketId);
+
+    if (typeof authResult === 'string') {
+      switch (authResult) {
+        case 'sender':
+          console.log(`[ViewOnce] Blocked sender ${requesterSocketId} from viewing own media ${mediaId}`);
+          return res.status(403).json({ error: 'sender_blocked' });
+
+        case 'not_recipient':
+          console.log(`[ViewOnce] Blocked non-recipient ${requesterSocketId} from viewing media ${mediaId}`);
+          return res.status(403).json({ error: 'not_recipient' });
+
+        case 'already_viewed':
+          console.log(`[ViewOnce] Media ${mediaId} already consumed, denying ${requesterSocketId}`);
+          return res.status(410).json({ error: 'already_viewed' });
+
+        case 'not_found':
+          return res.status(404).send('Media not found or expired.');
+
+        default:
+          return res.status(500).send('Internal error.');
+      }
+    }
+
+    // authResult is { result:'ok', filePath, thumbnailPath, mimeType }
+    // Read buffer from the saved path (captured BEFORE deletion), then delete.
+    const { filePath, thumbnailPath, mimeType } = authResult;
+
+    try {
+      const buffer = fs.readFileSync(path.resolve(filePath));
+
+      res.setHeader('Content-Type', mimeType);
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+      res.send(buffer);
+
+      // Delete physical files AFTER the buffer has been sent
+      try {
+        if (filePath && fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+          console.log(`[ViewOnce] Deleted media file: ${filePath}`);
+        }
+        if (thumbnailPath && fs.existsSync(thumbnailPath)) {
+          fs.unlinkSync(thumbnailPath);
+          console.log(`[ViewOnce] Deleted thumbnail: ${thumbnailPath}`);
+        }
+      } catch (delErr) {
+        console.error(`[ViewOnce] Error deleting files for ${mediaId}:`, delErr);
+      }
+    } catch (err) {
+      console.error(`[Server Error] Error reading viewOnce media ${mediaId}:`, err);
+      res.status(500).send('Internal Server Error');
+    }
+    return;
+  }
+
+  // ── Normal (non-viewOnce) media — no auth required ───────────────
+  if (!media.filePath) {
     return res.status(404).send('Media not found, viewed, or expired.');
   }
 
@@ -204,13 +289,14 @@ app.get('/api/media/view/:mediaId', (req, res) => {
     res.setHeader('Expires', '0');
     res.send(buffer);
 
-    // Mark as viewed and trigger deletion
+    // Mark as viewed (non-destructive for normal media)
     viewMedia(mediaId);
   } catch (err) {
     console.error(`[Server Error] Error reading media ${mediaId}:`, err);
     res.status(500).send('Internal Server Error');
   }
 });
+
 
 // 4. Report Media endpoint
 app.post('/api/media/report', (req, res) => {

@@ -3,6 +3,7 @@
 const { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms } = require('./matchmaking');
 const { isBanned, checkMessage, reportUser } = require('./moderation');
 const { registerUsername, regenerateUsername, releaseUsername, getUsername } = require('./username');
+const { setRecipient } = require('./mediaStore');
 
 module.exports = function setupSockets(io) {
 
@@ -130,6 +131,18 @@ module.exports = function setupSockets(io) {
         replyTo,
         media // { id, type, viewOnce, nsfw, thumbnail }
       };
+
+      // If this is a viewOnce media message, record who the recipient is
+      // so the server can enforce sender-cannot-view and single-view rules.
+      if (media && media.viewOnce && media.id) {
+        const roomInfo = getUserRoom(socket.id);
+        if (roomInfo) {
+          const partnerSocketId = roomInfo.room.users.find(uid => uid !== socket.id);
+          if (partnerSocketId) {
+            setRecipient(media.id, partnerSocketId);
+          }
+        }
+      }
 
       // Send to everyone in room except sender
       socket.to(roomId).emit('receive_message', data);

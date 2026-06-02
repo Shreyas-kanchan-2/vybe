@@ -422,33 +422,57 @@ function addMessage(id, text, direction, anonymous, timestamp, replyTo, media) {
       let statusText = '';
       let playIcon = '①';
 
-      if (isViewed) {
-        stateClass = 'viewed';
-        statusText = 'Opened';
-      } else if (isExpired) {
-        stateClass = 'expired';
-        statusText = 'Expired';
-      } else {
-        statusText = direction === 'out' ? 'Sent' : 'Tap to open';
-      }
+      if (direction === 'out') {
+        // SENDER: always show a non-clickable locked placeholder.
+        // The sender must NEVER consume the view — only the recipient can open it.
+        stateClass = 'sent-locked';
+        statusText = 'View Once Sent';
+        playIcon = '🔒';
 
-      const mediaName = media.type === 'video' ? 'Video' : 'Photo';
-      const bgStyle = (!isViewed && !isExpired && media.thumbnailUrl) ? `style="background-image: url('${media.thumbnailUrl}')"` : '';
-
-      bubbleContent = `
-        <div class="msg-bubble-media view-once-bubble ${stateClass}" id="media-bubble-${media.id}" data-media-id="${media.id}" data-media-type="${media.type}" data-view-once="true">
-          ${!isViewed && !isExpired ? `<div class="media-background-blur" ${bgStyle}></div>` : ''}
-          <div class="media-bubble-overlay">
-            <div class="media-vo-content">
-              <span class="media-vo-badge">${playIcon}</span>
-              <div class="media-vo-info">
-                <span class="media-vo-title">${mediaName}</span>
-                <span class="media-vo-status" id="action-text-${media.id}">${statusText}</span>
+        const mediaName = media.type === 'video' ? 'Video' : 'Photo';
+        bubbleContent = `
+          <div class="msg-bubble-media view-once-bubble sent-locked" id="media-bubble-${media.id}" data-media-id="${media.id}" data-media-type="${media.type}" data-view-once="true" data-direction="out">
+            <div class="media-bubble-overlay">
+              <div class="media-vo-content">
+                <span class="media-vo-badge">${playIcon}</span>
+                <div class="media-vo-info">
+                  <span class="media-vo-title">${mediaName}</span>
+                  <span class="media-vo-status" id="action-text-${media.id}">${statusText}</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      `;
+        `;
+      } else {
+        // RECIPIENT: interactive bubble
+        if (isViewed) {
+          stateClass = 'viewed';
+          statusText = 'Opened';
+        } else if (isExpired) {
+          stateClass = 'expired';
+          statusText = 'Expired';
+        } else {
+          statusText = 'Tap to open';
+        }
+
+        const mediaName = media.type === 'video' ? 'Video' : 'Photo';
+        const bgStyle = (!isViewed && !isExpired && media.thumbnailUrl) ? `style="background-image: url('${media.thumbnailUrl}')"` : '';
+
+        bubbleContent = `
+          <div class="msg-bubble-media view-once-bubble ${stateClass}" id="media-bubble-${media.id}" data-media-id="${media.id}" data-media-type="${media.type}" data-view-once="true" data-direction="in">
+            ${!isViewed && !isExpired ? `<div class="media-background-blur" ${bgStyle}></div>` : ''}
+            <div class="media-bubble-overlay">
+              <div class="media-vo-content">
+                <span class="media-vo-badge">${playIcon}</span>
+                <div class="media-vo-info">
+                  <span class="media-vo-title">${mediaName}</span>
+                  <span class="media-vo-status" id="action-text-${media.id}">${statusText}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
     } else {
       // ── NORMAL MEDIA (View Once OFF) ──
       const bgStyle = media.thumbnailUrl ? `style="background-image: url('${media.thumbnailUrl}')"` : '';
@@ -490,6 +514,11 @@ function addMessage(id, text, direction, anonymous, timestamp, replyTo, media) {
     if (mediaBubble) {
       mediaBubble.addEventListener('click', () => {
         const isVO = mediaBubble.getAttribute('data-view-once') === 'true';
+        const bubbleDir = mediaBubble.getAttribute('data-direction') || direction;
+
+        // Sender must NEVER open their own viewOnce media
+        if (isVO && bubbleDir === 'out') return;
+
         if (isVO && (mediaBubble.classList.contains('viewed') || mediaBubble.classList.contains('expired'))) {
           return;
         }
@@ -1223,11 +1252,27 @@ function openMediaViewer(mediaId, type, viewOnce, direction, caption) {
     }
   }
 
-  // Fetch as Blob
-  fetch(`/api/media/view/${mediaId}`)
+  // Fetch as Blob, passing socket.id so the server can verify the requester is the recipient
+  fetch(`/api/media/view/${mediaId}?sid=${encodeURIComponent(socket.id)}`)
     .then(async (res) => {
       if (!res.ok) {
-        throw new Error('Media viewed or expired.');
+        // Parse JSON error from server if available
+        let errCode = null;
+        try { const body = await res.json(); errCode = body.error; } catch (_) {}
+
+        if (res.status === 403 && errCode === 'sender_blocked') {
+          // Sender tried to open their own viewOnce — show informational message
+          closeMediaViewer();
+          addSystemMsg('🔒 You sent this as View Once — only the recipient can open it.');
+          return;
+        }
+        if (res.status === 410 || errCode === 'already_viewed') {
+          closeMediaViewer();
+          markMediaAsOpened(mediaId);
+          addSystemMsg('👁 This photo has already been opened.');
+          return;
+        }
+        throw new Error('Media unavailable.');
       }
       return res.blob();
     })

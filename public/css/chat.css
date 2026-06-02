@@ -1122,6 +1122,24 @@ body {
   border-color: rgba(255, 255, 255, 0.05) !important;
 }
 
+/* Sender's locked View Once placeholder — non-clickable, distinct from recipient bubble */
+.msg-bubble-media.view-once-bubble.sent-locked {
+  cursor: default;
+  opacity: 0.75;
+  background: rgba(202, 255, 0, 0.04) !important;
+  border: 1px dashed rgba(202, 255, 0, 0.25) !important;
+  pointer-events: none;
+}
+.msg-bubble-media.view-once-bubble.sent-locked .media-vo-badge {
+  border-color: rgba(202, 255, 0, 0.4);
+  color: rgba(202, 255, 0, 0.5);
+  font-size: 14px;
+}
+.msg-bubble-media.view-once-bubble.sent-locked .media-vo-status {
+  color: rgba(202, 255, 0, 0.5);
+}
+
+
 .media-background-blur {
   position: absolute;
   inset: 0;

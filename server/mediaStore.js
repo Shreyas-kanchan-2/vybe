@@ -4,7 +4,10 @@ const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 
 // In-memory metadata store
-// Structure: mediaId -> { id, originalName, filePath, thumbnailPath, mimeType, viewOnce, expiresAt, nsfw, nsfwScore, senderSocketId, roomId, status ('active' | 'viewed' | 'expired' | 'reported'), reported, reports: [], createdAt }
+// Structure: mediaId -> { id, originalName, filePath, thumbnailPath, mimeType, viewOnce,
+//   expiresAt, nsfw, nsfwScore, senderSocketId, recipientSocketId, roomId,
+//   status ('active' | 'viewed' | 'expired' | 'reported'),
+//   viewed, viewedAt, reported, reports: [], createdAt }
 const store = new Map();
 
 // Local directory for temporary uploads
@@ -41,10 +44,13 @@ function registerMedia({ file, thumbnailFile, viewOnce, expirySeconds, senderSoc
     viewOnce: !!viewOnce,
     expiresAt,
     senderSocketId,
+    recipientSocketId: null, // set later via setRecipient() once message is relayed
     roomId,
     nsfw,
     nsfwScore,
     status: 'active',
+    viewed: false,
+    viewedAt: null,
     reported: false,
     reports: [],
     createdAt: now
@@ -56,8 +62,10 @@ function registerMedia({ file, thumbnailFile, viewOnce, expirySeconds, senderSoc
 }
 
 /**
- * Retrieve active media metadata by ID.
- * Validates expiration and status.
+ * Retrieve media metadata by ID.
+ * For viewOnce media, also returns records with status 'viewed' so callers
+ * can distinguish "not found" from "already viewed".
+ * Returns null only when the record truly doesn't exist or has expired.
  */
 function getMedia(mediaId) {
   const media = store.get(mediaId);
@@ -69,7 +77,13 @@ function getMedia(mediaId) {
     return null;
   }
 
-  // Check status
+  // For viewOnce media, allow callers to see 'viewed' status so they can
+  // return a proper "already viewed" error instead of a generic 404.
+  if (media.viewOnce && media.status === 'viewed') {
+    return media;
+  }
+
+  // For normal media, only return active/reported records
   if (media.status !== 'active' && media.status !== 'reported') {
     return null;
   }
@@ -78,7 +92,22 @@ function getMedia(mediaId) {
 }
 
 /**
+ * Bind the recipient socket ID to a viewOnce media record.
+ * Called from socket.js the moment the media message is relayed to the partner.
+ * @param {string} mediaId
+ * @param {string} recipientSocketId
+ */
+function setRecipient(mediaId, recipientSocketId) {
+  const media = store.get(mediaId);
+  if (!media) return false;
+  media.recipientSocketId = recipientSocketId;
+  console.log(`[MediaStore] Recipient set for media ${mediaId}: ${recipientSocketId}`);
+  return true;
+}
+
+/**
  * Mark a media file as viewed and schedule immediate deletion of the file.
+ * Used for non-viewOnce media. For viewOnce, use atomicViewMedia() instead.
  */
 function viewMedia(mediaId) {
   const media = store.get(mediaId);
@@ -89,10 +118,65 @@ function viewMedia(mediaId) {
   // If view-once, mark as viewed and delete physical files immediately
   if (media.viewOnce) {
     media.status = 'viewed';
+    media.viewed = true;
     deletePhysicalFiles(media);
   }
 
   return true;
+}
+
+/**
+ * Atomically authorize and consume a viewOnce media view.
+ *
+ * Returns one of:
+ *   'not_found'      — mediaId doesn't exist or has expired
+ *   'sender'         — requester is the sender (deny)
+ *   'not_recipient'  — requester is neither sender nor recipient (deny)
+ *   'already_viewed' — media was already opened (deny)
+ *   'ok'             — authorized; files served, view consumed
+ *
+ * @param {string} mediaId
+ * @param {string} requesterSocketId - socket.id of the requesting client
+ * @returns {string} result code
+ */
+function atomicViewMedia(mediaId, requesterSocketId) {
+  const media = store.get(mediaId);
+
+  if (!media) return 'not_found';
+
+  // Check expiry
+  if (Date.now() > media.expiresAt) {
+    expireMedia(mediaId);
+    return 'not_found';
+  }
+
+  // Block the sender
+  if (media.senderSocketId && requesterSocketId === media.senderSocketId) {
+    return 'sender';
+  }
+
+  // If already viewed, deny everyone
+  if (media.viewed || media.status === 'viewed') {
+    return 'already_viewed';
+  }
+
+  // Verify requester is the intended recipient (if we know who they are)
+  if (media.recipientSocketId && requesterSocketId !== media.recipientSocketId) {
+    return 'not_recipient';
+  }
+
+  // ── Atomic consume ──
+  // Save the file path BEFORE nulling it so the caller can read the buffer.
+  const savedFilePath = media.filePath;
+  const savedThumbnailPath = media.thumbnailPath;
+
+  media.viewed = true;
+  media.viewedAt = Date.now();
+  media.status = 'viewed';
+  // Do NOT delete files here — the caller must read the buffer first, then delete.
+
+  console.log(`[MediaStore] ViewOnce authorized: ${mediaId} by ${requesterSocketId}`);
+  return { result: 'ok', filePath: savedFilePath, thumbnailPath: savedThumbnailPath, mimeType: media.mimeType };
 }
 
 /**
@@ -197,6 +281,8 @@ module.exports = {
   registerMedia,
   getMedia,
   viewMedia,
+  atomicViewMedia,
+  setRecipient,
   expireMedia,
   reportMedia,
   deleteMediaPermanently,
