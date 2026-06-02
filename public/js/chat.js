@@ -402,11 +402,16 @@ function addMessage(id, text, direction, anonymous, timestamp, replyTo, media) {
   // ── Build quoted-reply block HTML ─────────────────────────────────────────
   let replyHtml = '';
   if (replyTo) {
+    // For media replies show a camera icon chip; for text show plain text
+    const replyBodyHtml = replyTo.isMedia
+      ? `<span class="reply-media-icon"><span class="rmi-emoji">📷</span>${escapeHtml(replyTo.text)}</span>`
+      : escapeHtml(replyTo.text);
+
     replyHtml = `
       <div class="msg-reply-box" data-reply-target="${escapeHtml(replyTo.id || '')}"
            title="Jump to original message">
         <div class="reply-sender">${escapeHtml(replyTo.sender)}</div>
-        <div class="reply-text">${escapeHtml(replyTo.text)}</div>
+        <div class="reply-text">${replyBodyHtml}</div>
       </div>
     `;
   }
@@ -839,20 +844,52 @@ replyCancel.addEventListener('click', cancelReply);
 
 /**
  * initiateReply(msgEl)
- * Reads the message text (from .msg-text span, not the whole bubble so quoted
- * reply content is excluded) and populates the reply-preview composer.
+ * Reads the message text (or media label) from the bubble and populates
+ * the reply-preview composer. Supports text messages AND media messages.
  */
 function initiateReply(msgEl) {
   const id = msgEl.dataset.id;
   if (!id) return;
 
+  const sender = msgEl.classList.contains('out') ? 'You' : 'Stranger';
+
+  // ── Media message? ───────────────────────────────────────────────
+  const mediaBubble = msgEl.querySelector('.msg-bubble-media');
+  if (mediaBubble) {
+    const isVO       = mediaBubble.getAttribute('data-view-once') === 'true';
+    const mediaType  = mediaBubble.getAttribute('data-media-type') || 'image';
+    const isViewed   = mediaBubble.classList.contains('viewed') ||
+                       mediaBubble.classList.contains('expired') ||
+                       mediaBubble.classList.contains('sent-locked');
+
+    let label;
+    if (isVO && isViewed) {
+      label = 'View Once Photo';
+    } else if (mediaType === 'video') {
+      label = 'Video';
+    } else {
+      label = 'Photo';
+    }
+
+    currentReplyTo = { id, text: label, sender, isMedia: true };
+    replySender.textContent = sender;
+    // Show camera icon chip in the reply preview text slot
+    replyText.innerHTML = `<span class="reply-media-icon"><span class="rmi-emoji">📷</span>${escapeHtml(label)}</span>`;
+
+    replyPreview.style.animation = 'none';
+    void replyPreview.offsetWidth;
+    replyPreview.style.animation = '';
+    replyPreview.style.display   = 'flex';
+    messageInput.focus();
+    return;
+  }
+
+  // ── Text message ─────────────────────────────────────────────────
   const textEl = msgEl.querySelector('.msg-text');
   const text   = textEl ? textEl.textContent.trim() : '';
   if (!text) return;
 
-  const sender = msgEl.classList.contains('out') ? 'You' : 'Stranger';
-
-  currentReplyTo = { id, text, sender };
+  currentReplyTo = { id, text, sender, isMedia: false };
   replySender.textContent = sender;
   replyText.textContent   = text;
 
