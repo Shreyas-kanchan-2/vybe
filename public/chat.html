@@ -81,8 +81,11 @@
         <div class="topbar-logo">VY<span>BE</span></div>
         <span id="stranger-username" class="topbar-stranger">Stranger</span>
       </div>
-      <!-- Centre: mode indicator -->
-      <div class="topbar-mode" id="mode-indicator">💬 Text</div>
+      <!-- Centre/Right: Request Button + Mode indicator -->
+      <div style="display:flex; gap:12px; align-items:center;">
+        <button id="vhomie-request-btn" class="vhomie-request-btn" data-state="idle" title="Send VHOMIE request">✨ Add VHOMIE</button>
+        <div class="topbar-mode" id="mode-indicator">💬 Text</div>
+      </div>
     </div>
 
     <!-- VIDEO (shown only in video mode) -->
@@ -413,6 +416,58 @@
       window.location.href = 'https://google.com';
     }
   </script>
+
+  <!-- VHOMIE REQUEST POPUP -->
+  <div id="vhomie-request-popup" class="vhomie-request-popup">
+    <svg class="popup-ring" width="44" height="44">
+      <circle class="ring-bg" cx="22" cy="22" r="20"></circle>
+      <circle class="ring-progress" id="popup-ring-progress" cx="22" cy="22" r="20"></circle>
+    </svg>
+    <div class="popup-countdown" id="popup-countdown">10</div>
+    <div class="popup-text">
+      <strong><span id="popup-sender-username">Someone</span></strong> wants to be your VHOMIE
+    </div>
+    <div class="popup-actions">
+      <button class="popup-btn popup-accept" id="popup-accept-btn">Accept</button>
+      <button class="popup-btn popup-reject" id="popup-reject-btn">Reject</button>
+    </div>
+  </div>
+
+  <!-- VHOMIES PRIVATE CHAT SCREEN -->
+  <div id="vhomie-chat-screen" class="vhomie-chat-screen">
+    <div class="vh-chat-header">
+      <button class="vh-back-btn" id="vhomie-back-btn">←</button>
+      <div class="vh-avatar" id="vhomie-chat-avatar">V</div>
+      <div class="vh-info">
+        <div class="vh-name" id="vhomie-chat-partner-name">VHOMIE</div>
+        <div class="vhomie-partner-status online" id="vhomie-chat-partner-status">🟢 Online</div>
+      </div>
+      <button class="vh-close-btn" id="vhomie-chat-close">✕</button>
+    </div>
+    
+    <div class="vh-messages-area" id="vhomie-messages-area">
+      <!-- Messages populate here -->
+    </div>
+
+    <div class="vh-input-area">
+      <div class="vhomie-typing-indicator" id="vhomie-typing-indicator" style="display:none;">
+        <span></span><span></span><span></span>
+      </div>
+      <div class="vh-input-row">
+        <input type="text" id="vhomie-input" placeholder="Message..." maxlength="1000" autocomplete="off" />
+        <button id="vhomie-send-btn">↑</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="notif-toast-container"></div>
+
+  <!-- SCRIPTS -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://webrtc.github.io/adapter/adapter-latest.js"></script>
+  <script src="/js/social.js"></script>
+  <script src="/js/vhomie-chat.js"></script>
+  <script src="/js/chat.js"></script>
 </body>
 
 </html>

@@ -6,6 +6,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 const socket = io(window.location.origin);
+// Initialize Social modules
+VybeSocial.init(socket);
+VhomieChat.init(socket, VybeSocial.getUserId());
+
 let currentRoom = null;
 let currentMode = null;
 let currentMood = 'hype';
@@ -86,9 +90,10 @@ socket.on('search_cancelled', () => {
   showScreen('setup-screen');
 });
 
-socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonymous, yourUsername, partnerUsername }) => {
+socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonymous, yourUsername, partnerUsername, partnerUserId }) => {
   currentRoom = roomId;
   currentMode = mode;
+  VybeSocial.setPartnerUserId(partnerUserId);
 
   // Hide inline searching overlay if it was showing (rematch flow)
   hideInlineSearching();
@@ -164,6 +169,7 @@ socket.on('receive_reaction', ({ messageId, emoji }) => {
 
 // Partner skipped or disconnected — auto-rematch in-place
 socket.on('partner_skipped', () => {
+  VybeSocial.clearPartnerUserId();
   renderStrangerUsername(null);
   cleanupPeer();
   currentRoom = null;
@@ -172,6 +178,7 @@ socket.on('partner_skipped', () => {
 });
 
 socket.on('partner_disconnected', () => {
+  VybeSocial.clearPartnerUserId();
   renderStrangerUsername(null);
   cleanupPeer();
   currentRoom = null;
@@ -180,6 +187,7 @@ socket.on('partner_disconnected', () => {
 });
 
 socket.on('skipped_ok', () => {
+  VybeSocial.clearPartnerUserId();
   // User pressed Next — overlay is already showing, just wait for match_found
   renderStrangerUsername(null);
   cleanupPeer();
@@ -187,6 +195,7 @@ socket.on('skipped_ok', () => {
 });
 
 socket.on('disconnect', () => {
+  VybeSocial.clearPartnerUserId();
   renderStrangerUsername(null);
   hideInlineSearching();
   // Only show the disconnected screen for a true server/socket failure

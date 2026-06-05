@@ -1,9 +1,16 @@
-// socket.js — All Socket.io events
+// socket.js — All Socket.io events (VYBE)
+// Includes: matchmaking, chat, WebRTC, reactions + new social layer (friend requests, VHOMIES)
 
 const { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms } = require('./matchmaking');
 const { isBanned, checkMessage, reportUser } = require('./moderation');
 const { registerUsername, regenerateUsername, releaseUsername, getUsername } = require('./username');
 const { setRecipient } = require('./mediaStore');
+const socialController = require('./controllers/socialController');
+
+// In-memory mappings for presence/routing since sockets disconnect frequently
+const connectedUsers = new Map(); // socket.id -> userId
+const userStatus = new Map(); // userId -> { online, lastSeen }
+
 
 module.exports = function setupSockets(io) {
 
@@ -18,34 +25,61 @@ module.exports = function setupSockets(io) {
 
     // ─── USERNAME ──────────────────────────────────────────────────
 
-    // Client sends stored username from localStorage (or null if first visit)
-    // { storedUsername: string|null, mood: string|null }
     socket.on('register_username', ({ storedUsername, mood } = {}) => {
       const name = registerUsername(socket.id, storedUsername, mood);
       socket.emit('username_assigned', { username: name });
       console.log(`🏷️  Username assigned: ${name} → ${socket.id}`);
     });
 
-    // Client requests a new username (Regenerate button)
-    // { mood: string|null }
     socket.on('regenerate_username', ({ mood } = {}) => {
       const name = regenerateUsername(socket.id, mood);
       socket.emit('username_assigned', { username: name });
       console.log(`🔄 Username regenerated: ${name} → ${socket.id}`);
     });
 
+    // ─── SOCIAL LAYER: USER REGISTRATION ─────────────────────────
+    // Called right after socket connects, with the persistent userId from localStorage
+
+    socket.on('register_user', async ({ userId, username, moodPref } = {}) => {
+      if (!userId) return;
+      socket.userId = userId;
+      connectedUsers.set(socket.id, userId);
+      userStatus.set(userId, { online: true, lastSeen: null });
+      
+      socket.join(`user:${userId}`);
+      
+      try {
+        const user = await socialController.findOrCreateUser(userId, username, moodPref);
+        console.log(`👤 Social user registered: ${user.username} (${userId}) → ${socket.id}`);
+
+        // Notify all online VHOMIES that this user came online
+        const vhomies = await socialController.getVhomies(userId);
+        for (const vh of vhomies) {
+          io.to(`user:${vh.userId}`).emit('vhomie_online', {
+            userId,
+            username: user.username,
+            online: true
+          });
+        }
+
+        // Send back unread notification count
+        const unreadCount = await socialController.getUnreadNotificationCount(userId);
+        socket.emit('user_registered', {
+          userId,
+          username: user.username,
+          unreadCount
+        });
+      } catch (err) {
+        console.error('Error registering user:', err);
+      }
+    });
+
     // ─── MATCHMAKING ─────────────────────────────────────────────
 
-    // Client sends: { mood, mode, anonymous }
-    // mood: 'hype' | 'lowkey' | 'deeptalk' | 'silly' | '3amfeels' | 'boredaf'
-    // mode: 'text' | 'voice' | 'video'
-    // anonymous: true | false
     socket.on('find_match', ({ mood, mode, anonymous }) => {
       console.log(`🔍 ${socket.id} looking for match | mood:${mood} mode:${mode}`);
 
       if (isBanned(userIp)) {
-        console.log(`🚫 Banned user ${userIp} tried to find a match.`);
-        // Emit waiting to pretend it's working so we don't break frontend
         socket.emit('waiting', { mood, mode });
         return;
       }
@@ -53,47 +87,49 @@ module.exports = function setupSockets(io) {
       const result = joinQueue(socket.id, mood, mode, anonymous);
 
       if (result) {
-        // Match found — notify both users
         const { roomId, partnerId, partnerAnon } = result;
-
-        // Resolve both usernames to include in match_found
         const myUsername      = getUsername(socket.id);
         const partnerUsername = getUsername(partnerId);
 
-        // Join the socket room
         socket.join(roomId);
         io.sockets.sockets.get(partnerId)?.join(roomId);
 
-        // Tell both they're matched
+        // Track match count for both users (not strictly awaited to not block matchmaking)
+        const myUserId = connectedUsers.get(socket.id);
+        const partnerUserId = connectedUsers.get(partnerId);
+        
+        if (myUserId) socialController.updateUserProfile(myUserId, { $inc: { matchesCount: 1 } }).catch(()=>{});
+        if (partnerUserId) socialController.updateUserProfile(partnerUserId, { $inc: { matchesCount: 1 } }).catch(()=>{});
+
         socket.emit('match_found', {
           roomId,
           mood,
           mode,
-          isInitiator: false, // partner is initiator for WebRTC
+          isInitiator: false,
           partnerAnonymous: partnerAnon,
           yourUsername: myUsername,
-          partnerUsername
+          partnerUsername,
+          partnerUserId: partnerUserId || null
         });
 
         io.to(partnerId).emit('match_found', {
           roomId,
           mood,
           mode,
-          isInitiator: true, // this user starts the WebRTC offer
+          isInitiator: true,
           partnerAnonymous: anonymous,
           yourUsername: partnerUsername,
-          partnerUsername: myUsername
+          partnerUsername: myUsername,
+          partnerUserId: myUserId || null
         });
 
         console.log(`🎉 Match! Room: ${roomId} | ${socket.id} (${myUsername}) ↔ ${partnerId} (${partnerUsername})`);
       } else {
-        // Waiting for a match
         socket.emit('waiting', { mood, mode });
         console.log(`⏳ ${socket.id} waiting for match...`);
       }
     });
 
-    // Cancel search
     socket.on('cancel_search', () => {
       removeFromQueue(socket.id);
       socket.emit('search_cancelled');
@@ -102,11 +138,9 @@ module.exports = function setupSockets(io) {
 
     // ─── TEXT CHAT ────────────────────────────────────────────────
 
-    // Client sends: { roomId, message, anonymous, id, replyTo, media }
     socket.on('send_message', ({ roomId, message, anonymous, id, replyTo, media }) => {
-      // Allow empty message text if media is present
       if ((!message || message.trim().length === 0) && !media) return;
-      if (message && message.length > 500) return; // limit message size
+      if (message && message.length > 500) return;
 
       let processedMessage = message ? message.trim() : '';
 
@@ -116,8 +150,7 @@ module.exports = function setupSockets(io) {
           if (modResult.replaceMessage) {
             processedMessage = "Message removed due to policy violation";
           } else {
-            // If not replacing (e.g. rate limited/spam), just drop the message
-            return; 
+            return;
           }
         }
       }
@@ -129,53 +162,42 @@ module.exports = function setupSockets(io) {
         anonymous,
         timestamp: Date.now(),
         replyTo,
-        media // { id, type, viewOnce, nsfw, thumbnail }
+        media
       };
 
-      // If this is a viewOnce media message, record who the recipient is
-      // so the server can enforce sender-cannot-view and single-view rules.
       if (media && media.viewOnce && media.id) {
         const roomInfo = getUserRoom(socket.id);
         if (roomInfo) {
           const partnerSocketId = roomInfo.room.users.find(uid => uid !== socket.id);
-          if (partnerSocketId) {
-            setRecipient(media.id, partnerSocketId);
-          }
+          if (partnerSocketId) setRecipient(media.id, partnerSocketId);
         }
       }
 
-      // Send to everyone in room except sender
       socket.to(roomId).emit('receive_message', data);
     });
 
-    // Real-time View Once Media tracking: Notifies sender when recipient opened media
     socket.on('media_opened', ({ roomId, mediaId }) => {
       socket.to(roomId).emit('media_opened', { mediaId });
     });
 
-    // Real-time View Once Media tracking: Notifies sender when recipient took screenshot
     socket.on('media_screenshot', ({ roomId, mediaId }) => {
       socket.to(roomId).emit('media_screenshot', { mediaId });
     });
 
-    // Typing indicator
     socket.on('typing', ({ roomId, isTyping }) => {
       socket.to(roomId).emit('partner_typing', { isTyping });
     });
 
-    // ─── WEBRTC SIGNALING (Voice/Video) ──────────────────────────
+    // ─── WEBRTC SIGNALING ────────────────────────────────────────
 
-    // SDP Offer (from initiator)
     socket.on('webrtc_offer', ({ roomId, offer }) => {
       socket.to(roomId).emit('webrtc_offer', { offer, senderId: socket.id });
     });
 
-    // SDP Answer (from non-initiator)
     socket.on('webrtc_answer', ({ roomId, answer }) => {
       socket.to(roomId).emit('webrtc_answer', { answer, senderId: socket.id });
     });
 
-    // ICE Candidate (both sides)
     socket.on('webrtc_ice', ({ roomId, candidate }) => {
       socket.to(roomId).emit('webrtc_ice', { candidate, senderId: socket.id });
     });
@@ -193,13 +215,10 @@ module.exports = function setupSockets(io) {
       if (result) {
         const { roomId, partnerId } = result;
         socket.leave(roomId);
-
-        // Tell partner they were skipped
         if (partnerId) {
           io.to(partnerId).emit('partner_skipped');
           io.sockets.sockets.get(partnerId)?.leave(roomId);
         }
-
         socket.emit('skipped_ok');
         console.log(`⏭ ${socket.id} skipped in room ${roomId}`);
       }
@@ -210,11 +229,9 @@ module.exports = function setupSockets(io) {
     socket.on('report_user', ({ reason } = {}) => {
       const userRoomInfo = getUserRoom(socket.id);
       if (!userRoomInfo) return;
-      
       const { room } = userRoomInfo;
       const partnerSocketId = room.users.find(id => id !== socket.id);
       if (!partnerSocketId) return;
-
       const partnerSocket = io.sockets.sockets.get(partnerSocketId);
       if (partnerSocket) {
         const partnerIp = partnerSocket.handshake.headers['x-forwarded-for'] || partnerSocket.handshake.address;
@@ -222,18 +239,276 @@ module.exports = function setupSockets(io) {
       }
     });
 
+    // ─── SOCIAL: FRIEND REQUESTS ──────────────────────────────────
+
+    socket.on('send_vhomie_request', async ({ receiverUserId } = {}) => {
+      const senderId = connectedUsers.get(socket.id);
+      if (!senderId) return socket.emit('vhomie_request_error', { message: 'Not registered. Refresh and try again.' });
+      if (senderId === receiverUserId) return;
+
+      try {
+        const req = await socialController.sendFriendRequest(senderId, receiverUserId);
+        
+        const sender = await socialController.getUserProfile(senderId);
+        console.log(`💌 VHOMIE request: ${sender.username} → ${receiverUserId}`);
+
+        // Ack to sender
+        socket.emit('vhomie_request_sent', { requestId: req._id });
+
+        // Deliver to receiver
+        io.to(`user:${receiverUserId}`).emit('vhomie_request_received', {
+          requestId: req._id,
+          senderId,
+          senderUsername: sender.username
+        });
+
+        const unreadCount = await socialController.getUnreadNotificationCount(receiverUserId);
+        io.to(`user:${receiverUserId}`).emit('notification', {
+          type: 'friend_request',
+          content: `✨ ${sender.username} wants to be your VHOMIE`,
+          unreadCount
+        });
+      } catch (err) {
+        socket.emit('vhomie_request_error', { message: err.message });
+      }
+    });
+
+    socket.on('respond_vhomie_request', async ({ requestId, action } = {}) => {
+      const responderId = connectedUsers.get(socket.id);
+      if (!responderId) return;
+
+      try {
+        if (action === 'accept') {
+          // get the pending requests to find sender
+          const requests = await socialController.getPendingRequests(responderId);
+          const reqInfo = requests.find(r => r.id.toString() === requestId);
+          if (!reqInfo) return;
+
+          await socialController.acceptFriendRequest(reqInfo.senderId, responderId);
+          console.log(`🤝 VHOMIE accepted: ${reqInfo.senderUsername} ↔ Responder`);
+
+          const responderUser = await socialController.getUserProfile(responderId);
+
+          // Notify both parties
+          socket.emit('vhomie_request_accepted', {
+            requestId,
+            partnerId: reqInfo.senderId,
+            partnerUsername: reqInfo.senderUsername
+          });
+
+          io.to(`user:${reqInfo.senderId}`).emit('vhomie_request_accepted', {
+            requestId,
+            partnerId: responderId,
+            partnerUsername: responderUser.username
+          });
+
+          const unreadCount = await socialController.getUnreadNotificationCount(reqInfo.senderId);
+          io.to(`user:${reqInfo.senderId}`).emit('notification', {
+            type: 'request_accepted',
+            content: `🎉 ${responderUser.username} accepted your VHOMIE request!`,
+            unreadCount
+          });
+        } else if (action === 'reject') {
+          const requests = await socialController.getPendingRequests(responderId);
+          const reqInfo = requests.find(r => r.id.toString() === requestId);
+          if (reqInfo) {
+            await socialController.rejectFriendRequest(reqInfo.senderId, responderId);
+            socket.emit('vhomie_request_rejected', { requestId });
+            io.to(`user:${reqInfo.senderId}`).emit('vhomie_request_rejected', { requestId });
+          }
+        }
+      } catch (err) {
+        console.error('Respond request error:', err);
+      }
+    });
+
+    socket.on('timeout_vhomie_request', ({ requestId } = {}) => {
+      const req = social.getFriendRequest(requestId);
+      if (!req) return;
+      const responderUser = social.getUserBySocket(socket.id);
+      if (!responderUser || req.receiverId !== responderUser.userId) return;
+      social.expireFriendRequest(requestId);
+      // Request now lives in the Requests inbox as 'expired'
+      console.log(`⏱  VHOMIE request expired: ${requestId}`);
+    });
+
+    // ─── SOCIAL: VHOMIES PRIVATE CHAT ────────────────────────────
+
+    socket.on('open_vhomie_chat', async ({ partnerUserId } = {}) => {
+      const myUserId = connectedUsers.get(socket.id);
+      if (!myUserId) return;
+
+      const vhomies = await socialController.getVhomies(myUserId);
+      if (!vhomies.find(v => v.userId === partnerUserId)) {
+        return socket.emit('vhomie_chat_error', { message: 'Not VHOMIES.' });
+      }
+
+      // Sort userIds alphabetically to generate consistent chatId
+      const chatId = [myUserId, partnerUserId].sort().join('_');
+      socket.join(`chat:${chatId}`);
+
+      const partnerUser = await socialController.getUserProfile(partnerUserId);
+      const messages = await socialController.getChatHistory(myUserId, partnerUserId);
+      
+      const partnerStatus = userStatus.get(partnerUserId);
+
+      socket.emit('vhomie_chat_history', {
+        chatId,
+        partnerUserId,
+        partnerUsername: partnerUser ? partnerUser.username : 'VHOMIE',
+        partnerOnline: partnerStatus ? partnerStatus.online : false,
+        messages
+      });
+
+      // Let the partner know we opened the chat (for "seen" tracking)
+      io.to(`user:${partnerUserId}`).emit('vhomie_chat_opened', {
+        byUserId: myUserId,
+        chatId
+      });
+    });
+
+    socket.on('vhomie_message', async ({ partnerUserId, content, messageType } = {}) => {
+      const myUserId = connectedUsers.get(socket.id);
+      if (!myUserId) return;
+
+      if (!content || content.trim().length === 0) return;
+      if (content.length > 1000) return;
+
+      const modResult = checkMessage(userIp, content);
+      if (!modResult.allowed && !modResult.replaceMessage) return;
+      const finalContent = modResult.replaceMessage ? 'Message removed due to policy violation' : content.trim();
+
+      try {
+        const msg = await socialController.saveMessage(myUserId, partnerUserId, messageType || 'text', finalContent);
+        const myUser = await socialController.getUserProfile(myUserId);
+
+        console.log(`💬 VHOMIE msg: ${myUser.username} → ${partnerUserId}`);
+
+        const msgPayload = {
+          id: msg._id,
+          senderId: msg.senderId,
+          content: msg.content,
+          timestamp: msg.createdAt,
+          expiresAt: msg.expiresAt,
+          viewedAt: msg.viewedAt
+        };
+
+        // Echo back to sender's sockets
+        io.to(`user:${myUserId}`).emit('vhomie_receive_message', { ...msgPayload, isMine: true });
+
+        // Deliver to partner's sockets
+        io.to(`user:${partnerUserId}`).emit('vhomie_receive_message', { ...msgPayload, isMine: false });
+        
+        // Notify partner if offline (we just send a generic notification through the socket)
+        const unreadCount = await socialController.getUnreadNotificationCount(partnerUserId);
+        io.to(`user:${partnerUserId}`).emit('notification', {
+          type: 'new_message',
+          content: `💬 New message from ${myUser.username}`,
+          unreadCount
+        });
+      } catch (err) {
+        console.error('Vhomie message error:', err);
+      }
+    });
+
+    socket.on('vhomie_typing', ({ partnerUserId, isTyping } = {}) => {
+      const myUserId = connectedUsers.get(socket.id);
+      if (!myUserId) return;
+      io.to(`user:${partnerUserId}`).emit('vhomie_partner_typing', {
+        isTyping,
+        userId: myUserId
+      });
+    });
+
+    socket.on('vhomie_message_viewed', async ({ messageId } = {}) => {
+      const myUserId = connectedUsers.get(socket.id);
+      if (!myUserId) return;
+
+      try {
+        const msg = await socialController.markMessageAsSeen(messageId);
+        if (!msg) return;
+
+        console.log(`👁  Message viewed: ${messageId} — expires at ${msg.expiresAt.toISOString()}`);
+
+        // Notify both users of the expiry timestamp
+        io.to(`user:${msg.chatId.split('_')[0]}`).emit('vhomie_message_expiry', { messageId, expiresAt: msg.expiresAt });
+        io.to(`user:${msg.chatId.split('_')[1]}`).emit('vhomie_message_expiry', { messageId, expiresAt: msg.expiresAt });
+      } catch (err) {
+        console.error('Message viewed error:', err);
+      }
+    });
+
+    socket.on('leave_vhomie_chat', ({ chatId } = {}) => {
+      socket.leave(`chat:${chatId}`);
+    });
+
+    // ─── SOCIAL: NOTIFICATIONS ───────────────────────────────────
+
+    socket.on('get_notifications', async ({ userId } = {}) => {
+      if (!userId) return;
+      const notifs = await socialController.getNotifications(userId);
+      const unreadCount = await socialController.getUnreadNotificationCount(userId);
+      socket.emit('notifications', {
+        notifications: notifs,
+        unreadCount
+      });
+    });
+
+    socket.on('mark_notifications_read', async ({ userId } = {}) => {
+      if (!userId) return;
+      await socialController.markNotificationsRead(userId);
+      socket.emit('notifications_read');
+    });
+
+    socket.on('get_profile', async ({ userId } = {}) => {
+      if (!userId) return;
+      try {
+        const user = await socialController.getUserProfile(userId);
+        const vhomies = await socialController.getVhomies(userId);
+        const pendingRequests = await socialController.getPendingRequests(userId);
+        const unreadCount = await socialController.getUnreadNotificationCount(userId);
+        
+        socket.emit('profile_data', {
+          user,
+          vhomies,
+          pendingRequests,
+          unreadCount
+        });
+      } catch (err) {
+        console.error('get_profile error:', err);
+      }
+    });
+
     // ─── DISCONNECT ──────────────────────────────────────────────
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', async () => {
       console.log(`❌ User disconnected: ${socket.id}`);
 
-      // Free the username back into the pool
-      releaseUsername(socket.id);
+      const offlineUserId = connectedUsers.get(socket.id);
+      if (offlineUserId) {
+        connectedUsers.delete(socket.id);
+        
+        // Wait a small bit and check if they have any other active sockets
+        setTimeout(async () => {
+          const hasOtherSockets = Array.from(connectedUsers.values()).includes(offlineUserId);
+          if (!hasOtherSockets) {
+            userStatus.set(offlineUserId, { online: false, lastSeen: Date.now() });
+            try {
+              const vhomies = await socialController.getVhomies(offlineUserId);
+              for (const vh of vhomies) {
+                io.to(`user:${vh.userId}`).emit('vhomie_offline', {
+                  userId: offlineUserId,
+                  lastSeen: Date.now()
+                });
+              }
+            } catch(e) {}
+          }
+        }, 3000);
+      }
 
-      // Remove from queue if waiting
+      releaseUsername(socket.id);
       removeFromQueue(socket.id);
 
-      // Notify partner if in a room
       const result = leaveRoom(socket.id);
       if (result) {
         const { roomId, partnerId } = result;

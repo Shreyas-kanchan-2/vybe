@@ -16,6 +16,13 @@ const cors = require('cors');
 const path = require('path');
 
 const setupSockets = require('./socket');
+const socialController = require('./controllers/socialController');
+const mongoose = require('mongoose');
+
+// Connect to MongoDB
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('📦 Connected to MongoDB'))
+  .catch(err => console.error('MongoDB connection error:', err));
 
 const app = express();
 const server = http.createServer(app);
@@ -46,6 +53,13 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
 }));
 
 // ─── API ROUTES ──────────────────────────────────────────────────
+const { router: authRouter } = require('./routes/auth');
+app.use('/api/auth', authRouter);
+
+const profileRouter = require('./routes/profile');
+app.use('/api/profile', profileRouter);
+
+app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
 
 // Test route (Useful if frontend is hosted separately or for Railway health checks)
 app.get('/', (req, res) => {
@@ -396,6 +410,73 @@ app.post('/api/admin/delete-media', checkAdminAuth, (req, res) => {
 // ─── ADMIN WEB DASHBOARD ROUTE ───────────────────────────────────
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'admin.html'));
+});
+
+// ─── SOCIAL REST API ─────────────────────────────────────────────
+
+// Get user profile
+app.get('/api/social/user/:userId', async (req, res) => {
+  try {
+    const user = await socialController.getUserProfile(req.params.userId);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    res.json(user);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Update user profile
+app.put('/api/social/user/:userId', async (req, res) => {
+  try {
+    const updated = await socialController.updateUserProfile(req.params.userId, req.body);
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Get VHOMIES list
+app.get('/api/social/user/:userId/vhomies', async (req, res) => {
+  try {
+    const vhomies = await socialController.getVhomies(req.params.userId);
+    res.json({ vhomies });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get pending friend requests (inbox)
+app.get('/api/social/user/:userId/requests', async (req, res) => {
+  try {
+    const requests = await socialController.getPendingRequests(req.params.userId);
+    res.json({ requests });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get notifications
+app.get('/api/social/user/:userId/notifications', async (req, res) => {
+  try {
+    const notifications = await socialController.getNotifications(req.params.userId);
+    const unreadCount = await socialController.getUnreadNotificationCount(req.params.userId);
+    res.json({ notifications, unreadCount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get VHOMIE chat history
+app.get('/api/social/chat/:chatId/messages', async (req, res) => {
+  // Extract userIds from chatId e.g. "user1_user2"
+  const users = req.params.chatId.split('_');
+  if (users.length !== 2) return res.status(400).json({ error: 'Invalid chat ID' });
+  try {
+    const messages = await socialController.getChatHistory(users[0], users[1]);
+    res.json({ messages });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Global Error Handler Middleware

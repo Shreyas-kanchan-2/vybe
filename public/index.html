@@ -22,6 +22,9 @@
       --muted: #888880;
       --card: #111111;
       --border: #222222;
+      --bg: var(--black);
+      --card-bg: var(--card);
+      --text: var(--white);
     }
 
     /* Wide-gamut (P3) displays render #CAFF00 significantly more neon.
@@ -50,7 +53,6 @@
       color: var(--white);
       font-family: 'DM Sans', sans-serif;
       overflow-x: hidden;
-      cursor: none;
     }
 
     /* Custom cursor */
@@ -61,7 +63,7 @@
       border-radius: 50%;
       position: fixed;
       pointer-events: none;
-      z-index: 9999;
+      z-index: 999999;
       transition: transform 0.15s ease, opacity 0.15s ease;
       mix-blend-mode: difference;
     }
@@ -73,10 +75,24 @@
       border-radius: 50%;
       position: fixed;
       pointer-events: none;
-      z-index: 9998;
+      z-index: 999998;
       transition: all 0.12s ease;
       opacity: 0.5;
       mix-blend-mode: difference;
+    }
+
+    /* Disable custom cursor on touch devices */
+    @media (pointer: coarse) {
+      .cursor, .cursor-ring {
+        display: none !important;
+      }
+    }
+
+    /* Hide standard cursor only on fine-pointer (mouse) desktop devices */
+    @media (pointer: fine) {
+      body, button, a, input, select, textarea, [role="button"] {
+        cursor: none !important;
+      }
     }
 
     /* Noise overlay */
@@ -138,7 +154,6 @@
       font-weight: 700;
       font-size: 13px;
       letter-spacing: 0.3px;
-      cursor: none;
       text-decoration: none;
       display: inline-block;
       transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -169,7 +184,6 @@
       font-family: 'Syne', sans-serif;
       font-weight: 700;
       font-size: 16px;
-      cursor: none;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
@@ -191,7 +205,6 @@
       font-family: 'Syne', sans-serif;
       font-weight: 700;
       font-size: 16px;
-      cursor: none;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
@@ -422,7 +435,6 @@
       font-family: 'DM Sans', sans-serif;
       font-size: 14px;
       font-weight: 400;
-      cursor: none;
       transition: all 0.2s ease;
       position: relative;
       overflow: hidden;
@@ -483,7 +495,6 @@
       max-width: 300px;
       outline: none;
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
-      cursor: none;
     }
 
     .signup-input::placeholder {
@@ -504,7 +515,6 @@
       font-family: 'Syne', sans-serif;
       font-weight: 700;
       font-size: 15px;
-      cursor: none;
       transition: transform 0.2s ease, box-shadow 0.2s ease;
       white-space: nowrap;
     }
@@ -690,7 +700,6 @@
       position: relative;
       overflow: hidden;
       transition: transform 0.3s ease, border-color 0.3s ease;
-      cursor: none;
     }
 
     .mode-card::before {
@@ -794,7 +803,6 @@
       border-radius: 20px;
       padding: 24px;
       transition: transform 0.3s ease;
-      cursor: none;
     }
 
     .mood-display-card:hover {
@@ -958,7 +966,6 @@
       gap: 20px;
       opacity: 0.6;
       transition: opacity 0.3s ease;
-      cursor: none;
     }
 
     .coming-card:hover {
@@ -1266,7 +1273,6 @@
       font-family: 'Syne', sans-serif;
       font-weight: 700;
       font-size: 16px;
-      cursor: none;
       transition: all 0.2s ease;
     }
 
@@ -1274,7 +1280,648 @@
       border-color: rgba(255, 255, 255, 0.25);
       background: rgba(255, 255, 255, 0.05);
     }
-  </style>
+
+    /* ═══════════════════════════════════════════════════════════════
+       VYBE BRAND LOGO BUTTON & SOCIAL LAYER
+       ═══════════════════════════════════════════════════════════════ */
+
+    /* Profile/Logo Button in Nav */
+    .profile-icon-btn {
+      background: transparent;
+      border: none;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      width: 42px;
+      height: 42px;
+      transition: transform 0.25s ease, filter 0.25s ease;
+      outline: none;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .profile-icon-btn:hover {
+      transform: scale(1.05);
+      filter: drop-shadow(0 0 8px rgba(202, 255, 0, 0.65));
+    }
+
+    .profile-icon-btn:focus-visible {
+      outline: 2px solid var(--acid);
+      outline-offset: 2px;
+      transform: scale(1.05);
+    }
+
+    .profile-logo-img {
+      width: 42px;
+      height: 42px;
+      object-fit: contain;
+      display: block;
+      border-radius: 50%;
+    }
+
+    /* Responsive logo sizes */
+    @media (max-width: 1024px) {
+      .profile-icon-btn {
+        width: 38px;
+        height: 38px;
+      }
+      .profile-logo-img {
+        width: 38px;
+        height: 38px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .profile-icon-btn {
+        width: 34px;
+        height: 34px;
+      }
+      .profile-logo-img {
+        width: 34px;
+        height: 34px;
+      }
+    }
+
+    /* Social Badge */
+    .notif-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      background: var(--coral);
+      color: #fff;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--bg);
+      animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 2;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0); }
+      to { transform: scale(1); }
+    }
+
+    /* Profile Drawer */
+    .profile-drawer-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 8, 8, 0.6);
+      backdrop-filter: blur(8px);
+      z-index: 9999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .profile-drawer-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .profile-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: clamp(340px, 45vw, 520px);
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      z-index: 10000;
+      transform: translateX(100%);
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      display: flex;
+      flex-direction: column;
+    }
+    @media (max-width: 768px) {
+      .profile-drawer { width: 88vw; }
+    }
+    .profile-drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 32px 24px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .drawer-user-info {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .drawer-avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--acid), var(--coral));
+      color: #000;
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #drawer-username {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--white);
+      margin-bottom: 4px;
+    }
+    .drawer-meta {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .drawer-close-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 24px;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+    .drawer-close-btn:hover { color: var(--acid); }
+
+    .drawer-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+    }
+    .drawer-tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 16px 0;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .drawer-tab-btn.active {
+      color: var(--acid);
+      border-bottom-color: var(--acid);
+    }
+
+    .drawer-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+    }
+
+    .profile-stat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .stat-label {
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .stat-value {
+      font-family: 'Syne', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--white);
+    }
+
+    .drawer-logout-btn {
+      width: 100%;
+      padding: 16px;
+      background: rgba(255, 77, 109, 0.1);
+      border: 1px solid rgba(255, 77, 109, 0.2);
+      color: var(--coral);
+      border-radius: 16px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 24px;
+      transition: all 0.2s;
+    }
+    .drawer-logout-btn:hover {
+      background: rgba(255, 77, 109, 0.2);
+    }
+
+    .drawer-empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .drawer-empty-icon {
+      font-size: 40px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+    .drawer-empty-state p {
+      color: var(--white);
+      font-family: 'Syne', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .drawer-empty-state span {
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* Cards (Requests & VHOMIES) */
+    .request-card, .vhomie-card {
+      display: flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .request-avatar, .vhomie-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #333;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 18px;
+      position: relative;
+      margin-right: 16px;
+    }
+    .request-info, .vhomie-info {
+      flex: 1;
+    }
+    .request-name, .vhomie-name {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      color: var(--white);
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+    .request-meta, .vhomie-meta {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .vhomie-status-dot {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid var(--bg);
+    }
+    .vhomie-status-dot.online { background: #4CAF50; }
+    .vhomie-status-dot.offline { background: #555; }
+
+    .vhomie-chat-btn {
+      background: var(--acid);
+      color: #000;
+      border: none;
+      border-radius: 100px;
+      padding: 8px 16px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .request-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .req-accept-btn {
+      background: var(--acid);
+      color: #000;
+      border: none;
+      border-radius: 100px;
+      padding: 8px 16px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .req-reject-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    /* Modal dialog overlays (Edit Profile etc) */
+    .vhomie-popup-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 8, 8, 0.8);
+      backdrop-filter: blur(8px);
+      z-index: 11000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    .vhomie-popup-overlay.show {
+      display: flex;
+      opacity: 1;
+    }
+    .vhomie-popup {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 32px;
+      border-radius: 24px;
+      max-width: 380px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.8);
+    }
+    
+    /* Auth Modal Styling */
+    .auth-modal-box {
+      max-width: 500px !important;
+      text-align: left !important;
+      padding: 40px !important;
+      animation: authZoom 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    @keyframes authZoom {
+      from { transform: scale(0.95); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    
+    .auth-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+    
+    .auth-tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-family: 'Syne', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 12px 0;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      text-align: center;
+    }
+    
+    .auth-tab-btn.active {
+      color: var(--acid);
+      border-bottom-color: var(--acid);
+      text-shadow: 0 0 10px rgba(202, 255, 0, 0.2);
+    }
+    
+    .auth-field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    
+    .auth-label {
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    
+    .auth-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      font-size: 14px;
+    }
+    
+    .auth-checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--white);
+      cursor: pointer;
+    }
+    
+    .auth-link {
+      color: var(--acid);
+      text-decoration: none;
+      font-weight: 500;
+      transition: opacity 0.2s;
+    }
+    
+    .auth-link:hover {
+      text-decoration: underline;
+      opacity: 0.9;
+    }
+    
+    .auth-submit-btn {
+      width: 100%;
+      justify-content: center;
+      margin-top: 8px;
+    }
+    
+    .auth-submit-btn:disabled {
+      background: var(--border);
+      color: var(--muted);
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+    
+    .auth-terms {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 16px;
+      line-height: 1.5;
+    }
+    
+    /* Password Strength Indicator */
+    .password-strength {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 6px;
+    }
+    
+    .strength-bar {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--border);
+      position: relative;
+      overflow: hidden;
+      max-width: 100px;
+    }
+    
+    .strength-bar::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 0;
+      transition: width 0.3s ease, background-color 0.3s ease;
+    }
+    
+    .strength-bar.weak::before {
+      width: 33%;
+      background-color: var(--coral);
+    }
+    
+    .strength-bar.medium::before {
+      width: 66%;
+      background-color: #FF8C00;
+    }
+    
+    .strength-bar.strong::before {
+      width: 100%;
+      background-color: var(--acid);
+    }
+    
+    .strength-text {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .strength-text.weak { color: var(--coral); }
+    .strength-text.medium { color: #FF8C00; }
+    .strength-text.strong { color: var(--acid); }
+    
+    /* Validation Feedback */
+    .validation-feedback {
+      font-size: 12px;
+      font-weight: 500;
+      margin-top: 4px;
+    }
+    
+    .validation-feedback.valid {
+      color: var(--acid);
+    }
+    
+    .validation-feedback.invalid {
+      color: var(--coral);
+    }
+    
+    /* Email Verification Layout */
+    .verify-icon {
+      font-size: 56px;
+      text-align: center;
+      margin-bottom: 20px;
+      animation: floatIcon 3s ease-in-out infinite;
+    }
+    
+    @keyframes floatIcon {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+    
+    .verify-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+      text-align: center;
+      color: var(--white);
+      margin-bottom: 12px;
+    }
+    
+    .verify-text {
+      font-size: 15px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+      margin-bottom: 32px;
+    }
+    
+    .verify-actions {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+    }
+    
+    .popup-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+    .popup-btn {
+      flex: 1;
+      border: none;
+      border-radius: 100px;
+      padding: 12px 24px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .popup-accept {
+      background: var(--acid);
+      color: #000;
+    }
+    .popup-reject {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    /* Toasts */
+    #notif-toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 100000;
+    }
+    .vybe-toast {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 16px 24px;
+      border-radius: 16px;
+      color: var(--white);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      transform: translateX(120%);
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .vybe-toast.show {
+      transform: translateX(0);
+    }
+    .vybe-toast-success { border-left: 4px solid var(--acid); }
+    .vybe-toast-error { border-left: 4px solid var(--coral); }
+    .vybe-toast-info { border-left: 4px solid #00D4FF; }
+    </style>
 </head>
 
 <body>
@@ -1286,7 +1933,13 @@
   <nav>
     <div class="logo">VY<span>BE</span></div>
     <div class="nav-tag">Beta — Live Now</div>
-    <a class="nav-cta" href="/chat.html">Start Chatting →</a>
+    <div style="display: flex; gap: 12px; align-items: center;">
+      <a class="nav-cta" href="/chat.html">Start Chatting →</a>
+      <button id="profile-icon-btn" class="profile-icon-btn" title="Profile & VHOMIES" aria-label="Profile and Vhomies" aria-haspopup="dialog" aria-expanded="false">
+        <img src="/logo.png" alt="VYBE Profile" class="profile-logo-img" />
+        <div id="profile-notif-badge" class="notif-badge" style="display: none;">0</div>
+      </button>
+    </div>
   </nav>
 
   <!-- HERO -->
@@ -1593,15 +2246,29 @@
     }
     animateRing();
 
-    document.querySelectorAll('button, a, input').forEach(el => {
-      el.addEventListener('mouseenter', () => {
+    // Show/hide custom cursor when mouse leaves/enters the document window
+    document.addEventListener('mouseleave', () => {
+      cursor.style.opacity = '0';
+      ring.style.opacity = '0';
+    });
+    document.addEventListener('mouseenter', () => {
+      cursor.style.opacity = '1';
+      ring.style.opacity = '0.5';
+    });
+
+    // Event delegation for cursor hover scaling to support dynamic/async loaded elements
+    document.addEventListener('mouseover', e => {
+      if (e.target.closest('button, a, input, select, textarea, [role="button"]')) {
         cursor.style.transform = 'scale(2)';
         ring.style.transform = 'scale(1.5)';
-      });
-      el.addEventListener('mouseleave', () => {
+      }
+    });
+
+    document.addEventListener('mouseout', e => {
+      if (e.target.closest('button, a, input, select, textarea, [role="button"]')) {
         cursor.style.transform = 'scale(1)';
         ring.style.transform = 'scale(1)';
-      });
+      }
     });
 
     // Mood selector
@@ -1675,6 +2342,274 @@
     });
     document.getElementById('footer-signup').addEventListener('keydown', e => {
       if (e.key === 'Enter') handleSignup('footer-signup', 'footer-success');
+    });
+  </script>
+
+  <!-- PROFILE DRAWER OVERLAY & PANEL -->
+  <div class="profile-drawer-overlay" id="profile-drawer-overlay"></div>
+  <div class="profile-drawer" id="profile-drawer">
+    <div class="drawer-header">
+      <div class="drawer-user-info">
+        <div class="drawer-avatar" id="drawer-avatar" data-initial="V">V</div>
+        <div>
+          <h2 id="drawer-username">Anonymous</h2>
+          <p id="drawer-email" class="drawer-meta" style="margin-bottom: 4px; color: var(--muted);"></p>
+          <p id="drawer-join-date" class="drawer-meta">Joined Today</p>
+        </div>
+      </div>
+      <button class="drawer-close-btn" id="drawer-close-btn">✕</button>
+    </div>
+
+    <div class="drawer-tabs">
+      <button class="drawer-tab-btn active" data-tab="profile">Profile</button>
+      <button class="drawer-tab-btn" data-tab="requests">Requests</button>
+      <button class="drawer-tab-btn" data-tab="vhomies">VHOMIES</button>
+    </div>
+
+    <div class="drawer-content">
+      <!-- Profile Tab -->
+      <div id="drawer-tab-profile" class="drawer-tab-panel" style="display: block;">
+        <div class="profile-stat-box">
+          <span class="stat-label">Mood Vibe</span>
+          <span class="stat-value" id="drawer-mood-pref">🔥 hype</span>
+        </div>
+        <div class="profile-stat-box">
+          <span class="stat-label">Total Matches</span>
+          <span class="stat-value" id="drawer-total-matches">0</span>
+        </div>
+        <div class="profile-stat-box">
+          <span class="stat-label">VHOMIES</span>
+          <span class="stat-value" id="drawer-vhomie-count">0</span>
+        </div>
+        <button id="drawer-edit-profile-btn" class="drawer-logout-btn" style="background:var(--card-bg);color:var(--text);border:1px solid var(--border);">Edit Profile</button>
+        <button id="drawer-logout-btn" class="drawer-logout-btn">Log Out / Reset</button>
+      </div>
+
+      <!-- Requests Tab -->
+      <div id="drawer-tab-requests" class="drawer-tab-panel" style="display: none;">
+        <div id="requests-list" class="drawer-list"></div>
+      </div>
+
+      <!-- VHOMIES Tab -->
+      <div id="drawer-tab-vhomies" class="drawer-tab-panel" style="display: none;">
+        <div id="vhomies-list" class="drawer-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="notif-toast-container"></div>
+
+  <!-- EDIT PROFILE MODAL -->
+  <div class="vhomie-popup-overlay" id="edit-profile-modal">
+    <div class="vhomie-popup">
+      <h3 style="margin-bottom: 16px;">Edit Profile</h3>
+      <input type="text" id="edit-profile-username" class="signup-input" placeholder="Username" style="margin-bottom:12px;width:100%;box-sizing:border-box;">
+      <select id="edit-profile-mood" class="signup-input" style="margin-bottom:12px;width:100%;box-sizing:border-box;background:var(--card-bg);color:var(--text);">
+        <option value="hype">🔥 hype</option>
+        <option value="lowkey">😶‍🌫️ lowkey</option>
+        <option value="deeptalk">🧠 deeptalk</option>
+        <option value="silly">😂 silly</option>
+        <option value="3amfeels">🌙 3amfeels</option>
+        <option value="boredaf">🎮 boredaf</option>
+      </select>
+      <div class="popup-actions" style="margin-top:20px;">
+        <button class="popup-btn popup-reject" id="edit-profile-cancel">Cancel</button>
+        <button class="popup-btn popup-accept" id="edit-profile-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTH MODAL -->
+  <div class="vhomie-popup-overlay" id="auth-modal">
+    <div class="vhomie-popup auth-modal-box">
+      <!-- Tabs header -->
+      <div class="auth-tabs" id="auth-modal-tabs">
+        <button class="auth-tab-btn active" id="tab-login-btn">Login</button>
+        <button class="auth-tab-btn" id="tab-signup-btn">Sign Up</button>
+      </div>
+
+      <!-- LOGIN CONTENT -->
+      <div class="auth-form-content" id="form-login-content">
+        <form id="login-form">
+          <div class="auth-field">
+            <label class="auth-label" for="login-email">Email Address</label>
+            <input type="email" id="login-email" class="signup-input" style="max-width:100%;" placeholder="Enter email" required>
+          </div>
+          <div class="auth-field">
+            <label class="auth-label" for="login-password">Password</label>
+            <input type="password" id="login-password" class="signup-input" style="max-width:100%;" placeholder="Enter password" required>
+          </div>
+          <div class="auth-row">
+            <label class="auth-checkbox-label">
+              <input type="checkbox" id="login-remember" checked> Remember Me
+            </label>
+            <a href="#" class="auth-link" id="login-forgot-link">Forgot Password?</a>
+          </div>
+          <button type="submit" class="start-btn auth-submit-btn" id="login-submit-btn">Login</button>
+        </form>
+      </div>
+
+      <!-- SIGNUP CONTENT -->
+      <div class="auth-form-content" id="form-signup-content" style="display: none;">
+        <form id="signup-form">
+          <div class="auth-field">
+            <label class="auth-label" for="signup-name">Full Name</label>
+            <input type="text" id="signup-name" class="signup-input" style="max-width:100%;" placeholder="Enter your name" required>
+          </div>
+          <div class="auth-field">
+            <label class="auth-label" for="signup-email">Email Address</label>
+            <input type="email" id="signup-email" class="signup-input" style="max-width:100%;" placeholder="Enter your email" required>
+          </div>
+          <div class="auth-field">
+            <label class="auth-label" for="signup-password">Password</label>
+            <input type="password" id="signup-password" class="signup-input" style="max-width:100%;" placeholder="Create password" required>
+            <div class="password-strength" id="password-strength-indicator">
+              <div class="strength-bar" id="strength-bar"></div>
+              <span class="strength-text" id="strength-text" style="color:var(--muted)">Weak</span>
+            </div>
+            <p style="font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4;">Must be at least 8 characters and include uppercase, lowercase, a number, and a special character.</p>
+          </div>
+          <div class="auth-field">
+            <label class="auth-label" for="signup-confirm">Confirm Password</label>
+            <input type="password" id="signup-confirm" class="signup-input" style="max-width:100%;" placeholder="Confirm password" required>
+            <div class="validation-feedback" id="confirm-feedback"></div>
+          </div>
+          <button type="submit" class="start-btn auth-submit-btn" id="signup-submit-btn" disabled>Create Account</button>
+          <p class="auth-terms">By creating an account, you agree to the VYBE Terms and Privacy Policy.</p>
+        </form>
+      </div>
+
+      <!-- EMAIL VERIFICATION CONTENT -->
+      <div class="auth-form-content" id="form-verify-content" style="display: none;">
+        <div class="verify-icon">📧</div>
+        <h3 class="verify-title">Verify Your Email</h3>
+        <p class="verify-text">We've sent a verification link to your email. Please verify your account before accessing VYBE.</p>
+        
+        <!-- Local Testing Bypass -->
+        <div id="debug-verify-container" style="margin: 20px 0; padding: 16px; background: rgba(202, 255, 0, 0.05); border: 1px dashed rgba(202, 255, 0, 0.3); border-radius: 12px; text-align: center; display: none;">
+          <span style="font-size: 11px; color: var(--muted); display: block; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Local Testing Bypass</span>
+          <a id="debug-verify-link" href="#" target="_blank" style="color: var(--acid); font-size: 14px; font-weight: 800; text-decoration: none; border: 1px solid var(--acid); padding: 8px 16px; border-radius: 6px; display: inline-block; transition: all 0.2s;" onmouseover="this.style.background='var(--acid)'; this.style.color='var(--black)'" onmouseout="this.style.background='none'; this.style.color='var(--acid)'">Verify Account Now →</a>
+        </div>
+
+        <div class="verify-actions">
+          <button class="start-btn" id="verify-resend-btn" style="margin-bottom:12px; width:100%; justify-content:center;">Resend Email</button>
+          <button class="btn-popup-exit" id="verify-back-btn" style="width:100%;">Back to Login</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROFILE SETUP OVERLAY -->
+  <div class="vhomie-popup-overlay" id="profile-setup-overlay" style="z-index: 20000; background: var(--black); backdrop-filter: blur(12px); pointer-events: auto;">
+    <div class="vhomie-popup setup-card-box" style="max-width: 500px; width: 90vw; text-align: left; padding: 40px; box-shadow: 0 0 50px rgba(202, 255, 0, 0.15); position: relative;">
+      <button type="button" id="setup-close-btn" style="position: absolute; top: 16px; right: 20px; background: none; border: none; color: var(--muted); font-size: 28px; cursor: pointer; display: none; padding: 5px; line-height: 1; transition: color 0.2s;" onmouseover="this.style.color='var(--coral)'" onmouseout="this.style.color='var(--muted)'">&times;</button>
+      <h2 style="font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: var(--white); margin-bottom: 8px; text-shadow: 0 0 10px rgba(202,255,0,0.15);">Set Up Profile</h2>
+      <p style="font-size: 14px; color: var(--muted); margin-bottom: 24px;">Personalize your VYBE profile to get matched with the right people.</p>
+      
+      <!-- Progress Bar -->
+      <div style="margin-bottom: 24px;">
+        <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--acid); margin-bottom: 6px;">
+          <span>Profile Completion</span>
+          <span id="setup-progress-text">0%</span>
+        </div>
+        <div style="width: 100%; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden;">
+          <div id="setup-progress-bar" style="width: 0%; height: 100%; background: var(--acid); transition: width 0.3s ease;"></div>
+        </div>
+      </div>
+
+      <form id="profile-setup-form">
+        <!-- Avatar Section -->
+        <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 24px;">
+          <div style="position: relative;">
+            <img id="setup-avatar-preview" src="https://placehold.co/100?text=V&bg=111&clr=caff00" alt="Avatar" style="width: 90px; height: 90px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border);" />
+            <input type="file" id="setup-avatar-input" accept="image/jpeg,image/png,image/webp" style="display: none;" />
+          </div>
+          <div>
+            <button type="button" class="btn-popup-confirm" id="setup-avatar-pick-btn" style="padding: 10px 20px; font-size: 13px; border-radius: 8px; cursor: pointer; width: auto; font-family:'Syne',sans-serif;">Change Picture</button>
+            <p id="avatar-cooldown-text" style="font-size: 12px; color: var(--coral); margin-top: 6px; display: none;"></p>
+          </div>
+        </div>
+
+        <!-- Name Field -->
+        <div class="auth-field">
+          <label class="auth-label" for="setup-name">Name *</label>
+          <input type="text" id="setup-name" class="signup-input" style="max-width: 100%;" placeholder="Enter your name" required />
+        </div>
+
+        <!-- Username Field -->
+        <div class="auth-field">
+          <label class="auth-label" for="setup-username">Username *</label>
+          <input type="text" id="setup-username" class="signup-input" style="max-width: 100%;" placeholder="Choose a public username" required />
+          <div class="validation-feedback" id="setup-username-feedback"></div>
+          <p id="username-cooldown-text" style="font-size: 12px; color: var(--coral); display: none;"></p>
+        </div>
+
+        <!-- Email Field (Read-only) -->
+        <div class="auth-field">
+          <label class="auth-label" for="setup-email">Email Address *</label>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <input type="email" id="setup-email" class="signup-input" style="max-width: 100%; flex: 1; opacity: 0.7;" readonly />
+            <span id="setup-email-verified-badge" style="font-size: 12px; font-weight: 700; white-space: nowrap; padding: 4px 8px; border-radius: 4px;">⚠ Not Verified</span>
+          </div>
+        </div>
+
+        <!-- Bio Field -->
+        <div class="auth-field">
+          <div style="display: flex; justify-content: space-between;">
+            <label class="auth-label" for="setup-bio">Bio</label>
+            <span id="bio-char-counter" style="font-size: 11px; color: var(--muted);">0 / 150</span>
+          </div>
+          <textarea id="setup-bio" class="signup-input" style="max-width: 100%; min-height: 70px; border-radius: 14px; padding: 12px 18px; font-family:'DM Sans',sans-serif; resize: none;" placeholder="Tell us about yourself..." maxlength="150"></textarea>
+        </div>
+
+        <!-- Gender Field -->
+        <div class="auth-field">
+          <label class="auth-label" for="setup-gender">Gender</label>
+          <select id="setup-gender" class="signup-input" style="max-width: 100%; background: var(--card-bg); color: var(--text);">
+            <option value="">Select Gender</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Non-Binary">Non-Binary</option>
+            <option value="Prefer Not To Say">Prefer Not To Say</option>
+          </select>
+        </div>
+
+        <!-- AI Assistant Toggle Section -->
+        <div style="background: rgba(202, 255, 0, 0.03); border: 1px dashed rgba(202, 255, 0, 0.15); border-radius: 16px; padding: 20px; margin-top: 24px; margin-bottom: 24px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <h4 style="font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 800; color: var(--acid);">✨ AI VYBE Assistant</h4>
+            <label class="toggle">
+              <input type="checkbox" id="setup-ai-toggle" checked />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+          <p style="font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px; margin-bottom: 6px;">Your personal details stay private.</p>
+          <p style="font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0;">VYBE AI uses your profile, interests, mood preferences, and activity patterns to improve matchmaking quality, suggest better conversations, and help you discover more compatible VHOMIES. Sensitive account information such as Name and Email is never shared with other users.</p>
+        </div>
+
+        <!-- Save Button -->
+        <button type="submit" class="start-btn auth-submit-btn" id="setup-save-btn" style="width: 100%;">Complete Setup</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- SOCKET.IO & SOCIAL LOGIC -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    window.onerror = function(message, source, lineno, colno, error) {
+      alert(`JS ERROR: ${message}\nAt: ${source}:${lineno}:${colno}\nStack: ${error ? error.stack : 'none'}`);
+      return false;
+    };
+    window.addEventListener('unhandledrejection', function(event) {
+      alert(`PROMISE REJECTION: ${event.reason}`);
+    });
+  </script>
+  <script src="/js/social.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Initialize connection strictly for social features (not matchmaking)
+      const socket = io({ transports: ['websocket', 'polling'] });
+      VybeSocial.init(socket);
     });
   </script>
 </body>
