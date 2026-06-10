@@ -524,13 +524,22 @@ const VybeSocial = (() => {
     DOM.signupPassword?.addEventListener('input', () => {
       const val = DOM.signupPassword.value;
       _updatePasswordStrength(val);
-      _updateConfirmPasswordFeedback();
       _validateSignupForm();
     });
-    DOM.signupConfirm?.addEventListener('input', () => {
-      _updateConfirmPasswordFeedback();
-      _validateSignupForm();
-    });
+
+    const signupPwdToggle = document.getElementById('signup-password-toggle');
+    if (signupPwdToggle && DOM.signupPassword) {
+      signupPwdToggle.addEventListener('click', () => {
+        const type = DOM.signupPassword.getAttribute('type') === 'password' ? 'text' : 'password';
+        DOM.signupPassword.setAttribute('type', type);
+        const svg = signupPwdToggle.querySelector('svg');
+        if (type === 'text') {
+          svg.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line>';
+        } else {
+          svg.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>';
+        }
+      });
+    }
 
     // Forms submissions
     DOM.signupForm?.addEventListener('submit', async (e) => {
@@ -718,9 +727,9 @@ const VybeSocial = (() => {
       if (DOM.formLoginContent) DOM.formLoginContent.style.display = 'none';
       if (DOM.formSignupContent) DOM.formSignupContent.style.display = 'block';
       if (DOM.formVerifyContent) DOM.formVerifyContent.style.display = 'none';
+      if (DOM.formVerifyContent) DOM.formVerifyContent.style.display = 'none';
       DOM.signupForm?.reset();
       _updatePasswordStrength('');
-      _updateConfirmPasswordFeedback();
     } else if (tab === 'verify') {
       if (DOM.formLoginContent) DOM.formLoginContent.style.display = 'none';
       if (DOM.formSignupContent) DOM.formSignupContent.style.display = 'none';
@@ -758,27 +767,7 @@ const VybeSocial = (() => {
     DOM.strengthText.className = 'strength-text ' + strength.class;
   }
 
-  // Confirm password live matching feedback
-  function _updateConfirmPasswordFeedback() {
-    if (!DOM.signupConfirm || !DOM.confirmFeedback) return;
-    
-    const password = DOM.signupPassword?.value || '';
-    const confirm = DOM.signupConfirm.value || '';
-
-    if (!confirm) {
-      DOM.confirmFeedback.textContent = '';
-      DOM.confirmFeedback.className = 'validation-feedback';
-      return;
-    }
-
-    if (password === confirm) {
-      DOM.confirmFeedback.textContent = '✓ Passwords match';
-      DOM.confirmFeedback.className = 'validation-feedback valid';
-    } else {
-      DOM.confirmFeedback.textContent = '✗ Passwords do not match';
-      DOM.confirmFeedback.className = 'validation-feedback invalid';
-    }
-  }
+  // Confirm password live matching feedback removed
 
   // Auth signup validation check
   function _validateSignupForm() {
@@ -787,14 +776,12 @@ const VybeSocial = (() => {
     const name = DOM.signupName?.value.trim() || '';
     const email = DOM.signupEmail?.value.trim() || '';
     const password = DOM.signupPassword?.value || '';
-    const confirm = DOM.signupConfirm?.value || '';
 
     const isNameValid = name.length >= 3 && name.length <= 30;
     const isEmailValid = validateEmail(email);
     const isPasswordValid = validatePassword(password);
-    const isConfirmValid = password === confirm && confirm.length > 0;
 
-    DOM.signupSubmitBtn.disabled = !(isNameValid && isEmailValid && isPasswordValid && isConfirmValid);
+    DOM.signupSubmitBtn.disabled = !(isNameValid && isEmailValid && isPasswordValid);
   }
 
   // Regex validations
