@@ -431,6 +431,29 @@ body {
   border-bottom-left-radius: 4px;
 }
 
+/* ── OVERRIDE FOR MEDIA MESSAGES ── */
+.msg.has-media .msg-bubble {
+  background: rgba(15, 15, 15, 0.85) !important;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(202, 255, 0, 0.15) !important;
+  color: #e0e0e0 !important;
+  padding: 4px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.msg.has-media .msg-bubble:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 15px rgba(202, 255, 0, 0.08);
+  border-color: rgba(202, 255, 0, 0.3) !important;
+}
+
+.msg.out.has-media .msg-bubble {
+  border-bottom-right-radius: 18px;
+}
+.msg.in.has-media .msg-bubble {
+  border-bottom-left-radius: 18px;
+}
+
 .msg-time {
   font-size: 10px;
   color: #333;
@@ -1136,21 +1159,22 @@ body {
   min-width: 150px;
   height: auto;
   padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(25, 25, 25, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 14px;
   display: flex;
   align-items: center;
   cursor: pointer;
 }
 
 .msg.out .msg-bubble-media.view-once-bubble {
-  background: rgba(202, 255, 0, 0.08);
-  border: 1px solid rgba(202, 255, 0, 0.2);
+  background: rgba(20, 30, 10, 0.6);
+  border: 1px solid rgba(202, 255, 0, 0.15);
   align-self: flex-end;
 }
 
 .msg.in .msg-bubble-media.view-once-bubble {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(25, 25, 25, 0.6);
   border: 1px solid rgba(255, 255, 255, 0.1);
   align-self: flex-start;
 }
@@ -1251,9 +1275,11 @@ body {
 .msg-bubble-media.normal-media-bubble {
   width: 240px;
   height: 180px;
-  border: 1px solid var(--border);
-  background: #000;
+  border: none;
+  border-radius: 14px;
+  background: #050505;
   cursor: pointer;
+  overflow: hidden;
 }
 
 .media-normal-preview {
@@ -1272,37 +1298,36 @@ body {
   height: 48px;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.8);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 18px;
   padding-left: 3px;
-  transition: transform 0.2s ease, background 0.2s ease;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .msg-bubble-media.normal-media-bubble:hover .normal-media-play-overlay {
   transform: scale(1.1);
-  background: rgba(202, 255, 0, 0.85);
-  color: #000;
-  border-color: var(--acid);
+  background: rgba(202, 255, 0, 0.15);
+  color: var(--acid);
+  border-color: rgba(202, 255, 0, 0.4);
 }
 
 .msg-media-caption {
   display: block;
-  padding: 8px 12px 10px;
+  padding: 8px 10px;
   font-size: 13.5px;
-  color: var(--white);
+  color: #e0e0e0;
   line-height: 1.4;
   word-break: break-word;
-  background: rgba(0, 0, 0, 0.12);
-  border-top: 1px solid rgba(255, 255, 255, 0.03);
+  background: transparent;
 }
 
 .msg.out .msg-media-caption {
-  color: var(--black);
-  background: rgba(0, 0, 0, 0.05);
+  color: #e0e0e0;
+  background: transparent;
 }
 
 /* ── MODALS (General) ── */

@@ -403,7 +403,7 @@ function renderStrangerUsername(name) {
 function addMessage(id, text, direction, anonymous, timestamp, replyTo, media) {
   const area = document.getElementById('messages-area');
   const div = document.createElement('div');
-  div.className = `msg ${direction}`;
+  div.className = `msg ${direction} ${media ? 'has-media' : ''}`;
   if (id) div.dataset.id = id;
 
   const time = new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
