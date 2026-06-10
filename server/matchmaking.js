@@ -102,4 +102,5 @@ function getStats() {
   };
 }
 
-module.exports = { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms };
+module.exports = { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms, userRoomMap };
+

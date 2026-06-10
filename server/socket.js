@@ -1,7 +1,7 @@
 // socket.js — All Socket.io events (VYBE)
 // Includes: matchmaking, chat, WebRTC, reactions + new social layer (friend requests, VHOMIES)
 
-const { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms } = require('./matchmaking');
+const { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms, userRoomMap } = require('./matchmaking');
 const { isBanned, checkMessage, reportUser } = require('./moderation');
 const { registerUsername, regenerateUsername, releaseUsername, getUsername } = require('./username');
 const { setRecipient } = require('./mediaStore');
@@ -10,6 +10,9 @@ const socialController = require('./controllers/socialController');
 // In-memory mappings for presence/routing since sockets disconnect frequently
 const connectedUsers = new Map(); // socket.id -> userId
 const userStatus = new Map(); // userId -> { online, lastSeen }
+
+
+const matchmakingTimers = new Map();
 
 
 module.exports = function setupSockets(io) {
@@ -84,10 +87,26 @@ module.exports = function setupSockets(io) {
         return;
       }
 
+      // Clear any existing timer for this socket
+      const existingTimer = matchmakingTimers.get(socket.id);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+        matchmakingTimers.delete(socket.id);
+      }
+
       const result = joinQueue(socket.id, mood, mode, anonymous);
 
       if (result) {
         const { roomId, partnerId, partnerAnon } = result;
+
+        // Clear the timer for the matched partner!
+        const partnerTimer = matchmakingTimers.get(partnerId);
+        if (partnerTimer) {
+          clearTimeout(partnerTimer);
+          matchmakingTimers.delete(partnerId);
+        }
+
+        // Resolve both usernames to include in match_found
         const myUsername      = getUsername(socket.id);
         const partnerUsername = getUsername(partnerId);
 
@@ -127,10 +146,81 @@ module.exports = function setupSockets(io) {
       } else {
         socket.emit('waiting', { mood, mode });
         console.log(`⏳ ${socket.id} waiting for match...`);
+
+        // Start a 6-second timeout to fall back to the bot
+        const botTimer = setTimeout(async () => {
+          const { chooseBotPersonality, startBotConversation, isOpenAIHealthy } = require('./chatbot');
+          
+          const isHealthy = await isOpenAIHealthy();
+          if (!isHealthy) {
+            console.log(`[Bot Match] OpenAI is unhealthy. Keeping ${socket.id} in real user matchmaking queue.`);
+            return;
+          }
+
+          matchmakingTimers.delete(socket.id);
+          removeFromQueue(socket.id);
+
+          // Create bot room
+          const { v4: uuidv4 } = require('uuid');
+          const { assignUsername } = require('./username');
+
+          const botId = `bot_${uuidv4()}`;
+          const botUsername = assignUsername(botId, mood);
+          const roomId = uuidv4();
+
+          activeRooms[roomId] = {
+            roomId,
+            users: [socket.id, botId],
+            mood,
+            mode: 'text', // force to text mode for bot interaction
+            createdAt: Date.now(),
+            isBotRoom: true,
+            botId,
+            botUsername,
+            botPersonality: chooseBotPersonality(mood),
+            messageCount: 0,
+            maxMessages: Math.floor(Math.random() * 16) + 10, // 10 to 25 messages
+            chatHistory: [],
+            suggestiveCount: 0,
+            shouldEnd: false
+          };
+
+          // Register in mappings
+          userRoomMap[socket.id] = roomId;
+          userRoomMap[botId] = roomId;
+
+          // Join room for the real socket
+          socket.join(roomId);
+
+          // Emit match_found (forcing mode: 'text')
+          const myUsername = getUsername(socket.id);
+          socket.emit('match_found', {
+            roomId,
+            mood,
+            mode: 'text', // force text mode so user can type
+            isInitiator: true, // user is initiator
+            partnerAnonymous: anonymous,
+            yourUsername: myUsername,
+            partnerUsername: botUsername
+          });
+
+          console.log(`🤖 Fallback Match! Room: ${roomId} | ${socket.id} (${myUsername}) ↔ Bot: ${botId} (${botUsername})`);
+
+          // Start the bot greeting timer
+          startBotConversation(socket, activeRooms[roomId]);
+
+        }, 6000);
+
+        matchmakingTimers.set(socket.id, botTimer);
       }
     });
 
     socket.on('cancel_search', () => {
+      const timer = matchmakingTimers.get(socket.id);
+      if (timer) {
+        clearTimeout(timer);
+        matchmakingTimers.delete(socket.id);
+      }
       removeFromQueue(socket.id);
       socket.emit('search_cancelled');
       console.log(`❌ ${socket.id} cancelled search`);
@@ -174,6 +264,13 @@ module.exports = function setupSockets(io) {
       }
 
       socket.to(roomId).emit('receive_message', data);
+
+      // If room is a bot room, route to chatbot controller
+      const room = activeRooms[roomId];
+      if (room && room.isBotRoom) {
+        const { handleBotMessage } = require('./chatbot');
+        handleBotMessage(socket, room, processedMessage, data);
+      }
     });
 
     socket.on('media_opened', ({ roomId, mediaId }) => {
@@ -215,9 +312,16 @@ module.exports = function setupSockets(io) {
       if (result) {
         const { roomId, partnerId } = result;
         socket.leave(roomId);
+
+        // Tell partner they were skipped (or release bot username)
         if (partnerId) {
-          io.to(partnerId).emit('partner_skipped');
-          io.sockets.sockets.get(partnerId)?.leave(roomId);
+          if (partnerId.startsWith('bot_')) {
+            const { releaseUsername } = require('./username');
+            releaseUsername(partnerId);
+          } else {
+            io.to(partnerId).emit('partner_skipped');
+            io.sockets.sockets.get(partnerId)?.leave(roomId);
+          }
         }
         socket.emit('skipped_ok');
         console.log(`⏭ ${socket.id} skipped in room ${roomId}`);
@@ -509,12 +613,25 @@ module.exports = function setupSockets(io) {
       releaseUsername(socket.id);
       removeFromQueue(socket.id);
 
+      // Clear matchmaking timer if it exists
+      const timer = matchmakingTimers.get(socket.id);
+      if (timer) {
+        clearTimeout(timer);
+        matchmakingTimers.delete(socket.id);
+      }
+
+      // Notify partner if in a room
       const result = leaveRoom(socket.id);
       if (result) {
         const { roomId, partnerId } = result;
         if (partnerId) {
-          io.to(partnerId).emit('partner_disconnected');
-          io.sockets.sockets.get(partnerId)?.leave(roomId);
+          if (partnerId.startsWith('bot_')) {
+            const { releaseUsername } = require('./username');
+            releaseUsername(partnerId);
+          } else {
+            io.to(partnerId).emit('partner_disconnected');
+            io.sockets.sockets.get(partnerId)?.leave(roomId);
+          }
         }
       }
     });

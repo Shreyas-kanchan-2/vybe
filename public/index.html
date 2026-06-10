@@ -1661,42 +1661,113 @@
     
     /* Auth Modal Styling */
     .auth-modal-box {
+      display: flex !important;
+      flex-direction: column !important;
       max-width: 500px !important;
+      width: 90vw !important;
+      max-height: 90vh !important;
       text-align: left !important;
-      padding: 40px !important;
-      animation: authZoom 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      padding: 32px 24px 24px 32px !important;
+      animation: authZoom 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      
+      background: rgba(10, 10, 10, 0.85) !important;
+      backdrop-filter: blur(16px) saturate(180%) !important;
+      -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+      border: 1px solid rgba(202, 255, 0, 0.15) !important;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 80px rgba(202, 255, 0, 0.05) !important;
+      border-radius: 24px !important;
     }
 
     @keyframes authZoom {
-      from { transform: scale(0.95); opacity: 0; }
-      to { transform: scale(1); opacity: 1; }
+      from { transform: scale(0.95) translateY(10px); opacity: 0; }
+      to { transform: scale(1) translateY(0); opacity: 1; }
     }
     
     .auth-tabs {
+      flex-shrink: 0;
       display: flex;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 28px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 24px;
+      position: relative;
+      margin-right: 8px; /* Align with scrolled content area */
+    }
+
+    .auth-form-content {
+      overflow-y: auto;
+      overflow-x: hidden;
+      flex-grow: 1;
+      padding-right: 12px;
+      padding-bottom: 16px;
+      scroll-behavior: smooth;
+    }
+
+    /* Custom thin neon scrollbar for auth content */
+    .auth-form-content::-webkit-scrollbar {
+      width: 6px;
+    }
+    .auth-form-content::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 10px;
+    }
+    .auth-form-content::-webkit-scrollbar-thumb {
+      background: rgba(202, 255, 0, 0.4);
+      border-radius: 10px;
+      transition: background 0.3s;
+    }
+    .auth-form-content::-webkit-scrollbar-thumb:hover {
+      background: rgba(202, 255, 0, 0.8);
+    }
+
+    /* Mobile & Laptop optimization */
+    @media (max-width: 768px), (max-height: 700px) {
+      .auth-modal-box {
+        padding: 24px 16px 16px 24px !important;
+        max-height: 95vh !important;
+      }
+      .auth-tabs {
+        margin-bottom: 16px;
+      }
     }
     
     .auth-tab-btn {
       flex: 1;
       background: transparent;
       border: none;
-      border-bottom: 2px solid transparent;
-      color: var(--muted);
+      color: #666;
       font-family: 'Syne', sans-serif;
       font-size: 16px;
       font-weight: 700;
-      padding: 12px 0;
+      padding: 14px 0;
       cursor: pointer;
-      transition: all 0.25s ease;
+      transition: all 0.3s ease;
       text-align: center;
+      position: relative;
     }
     
+    .auth-tab-btn::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background: var(--acid);
+      transform: scaleX(0);
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 0 12px rgba(202, 255, 0, 0.6);
+    }
+    
+    .auth-tab-btn:hover {
+      color: #aaa;
+    }
+
     .auth-tab-btn.active {
       color: var(--acid);
-      border-bottom-color: var(--acid);
-      text-shadow: 0 0 10px rgba(202, 255, 0, 0.2);
+      text-shadow: 0 0 12px rgba(202, 255, 0, 0.3);
+    }
+    
+    .auth-tab-btn.active::after {
+      transform: scaleX(1);
     }
     
     .auth-field {
@@ -1708,10 +1779,95 @@
     
     .auth-label {
       font-size: 11px;
-      letter-spacing: 2px;
+      letter-spacing: 1.5px;
       text-transform: uppercase;
-      color: var(--muted);
-      font-weight: 600;
+      color: #888;
+      font-weight: 700;
+      margin-left: 4px;
+    }
+
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+
+    .auth-input-cyber {
+      background: rgba(20, 20, 20, 0.9) !important;
+      border: 1px solid rgba(255, 255, 255, 0.1) !important;
+      color: #fff !important;
+      padding: 16px 20px !important;
+      border-radius: 14px !important;
+      font-family: 'DM Sans', sans-serif !important;
+      font-size: 15px !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+      outline: none !important;
+      transition: all 0.3s ease !important;
+    }
+
+    .auth-input-cyber::placeholder {
+      color: #666 !important;
+    }
+
+    .auth-input-cyber:focus {
+      border-color: var(--acid) !important;
+      box-shadow: 0 0 0 4px rgba(202, 255, 0, 0.1), inset 0 0 10px rgba(202, 255, 0, 0.05) !important;
+      background: rgba(25, 25, 25, 0.95) !important;
+    }
+
+    .auth-submit-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #caff00, #a0cc00) !important;
+      color: #0d0d0d !important;
+      border: none !important;
+      padding: 16px 32px !important;
+      border-radius: 14px !important;
+      font-family: 'Syne', sans-serif !important;
+      font-weight: 800 !important;
+      font-size: 16px !important;
+      cursor: pointer !important;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+      box-shadow: 0 4px 15px rgba(202, 255, 0, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.5) !important;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .auth-submit-btn:hover:not(:disabled) {
+      transform: scale(1.02) translateY(-2px) !important;
+      box-shadow: 0 8px 25px rgba(202, 255, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.6) !important;
+      background: linear-gradient(135deg, #d4ff33, #b3e600) !important;
+    }
+    
+    .auth-submit-btn:active:not(:disabled) {
+      transform: scale(0.98) !important;
+      box-shadow: 0 2px 10px rgba(202, 255, 0, 0.3) !important;
+    }
+
+    .auth-submit-btn:disabled {
+      background: linear-gradient(135deg, #2a3311, #1a1f0a) !important;
+      color: #555 !important;
+      box-shadow: none !important;
+      cursor: not-allowed !important;
+      border: 1px solid rgba(202, 255, 0, 0.1) !important;
+    }
+
+    .auth-spinner {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(0,0,0,0.2);
+      border-top-color: #000;
+      border-radius: 50%;
+      animation: authSpin 0.8s linear infinite;
+    }
+    @keyframes authSpin {
+      to { transform: rotate(360deg); }
     }
     
     .auth-row {
@@ -2433,11 +2589,15 @@
         <form id="login-form">
           <div class="auth-field">
             <label class="auth-label" for="login-email">Email Address</label>
-            <input type="email" id="login-email" class="signup-input" style="max-width:100%;" placeholder="Enter email" required>
+            <div class="input-wrapper">
+              <input type="email" id="login-email" class="signup-input auth-input-cyber" placeholder="Enter email" required>
+            </div>
           </div>
           <div class="auth-field">
             <label class="auth-label" for="login-password">Password</label>
-            <input type="password" id="login-password" class="signup-input" style="max-width:100%;" placeholder="Enter password" required>
+            <div class="input-wrapper">
+              <input type="password" id="login-password" class="signup-input auth-input-cyber" placeholder="Enter password" required>
+            </div>
           </div>
           <div class="auth-row">
             <label class="auth-checkbox-label">
@@ -2445,7 +2605,7 @@
             </label>
             <a href="#" class="auth-link" id="login-forgot-link">Forgot Password?</a>
           </div>
-          <button type="submit" class="start-btn auth-submit-btn" id="login-submit-btn">Login</button>
+          <button type="submit" class="auth-submit-btn" id="login-submit-btn">Login</button>
         </form>
       </div>
 
@@ -2454,15 +2614,21 @@
         <form id="signup-form">
           <div class="auth-field">
             <label class="auth-label" for="signup-name">Full Name</label>
-            <input type="text" id="signup-name" class="signup-input" style="max-width:100%;" placeholder="Enter your name" required>
+            <div class="input-wrapper">
+              <input type="text" id="signup-name" class="signup-input auth-input-cyber" placeholder="Enter your name" required>
+            </div>
           </div>
           <div class="auth-field">
             <label class="auth-label" for="signup-email">Email Address</label>
-            <input type="email" id="signup-email" class="signup-input" style="max-width:100%;" placeholder="Enter your email" required>
+            <div class="input-wrapper">
+              <input type="email" id="signup-email" class="signup-input auth-input-cyber" placeholder="Enter your email" required>
+            </div>
           </div>
           <div class="auth-field">
             <label class="auth-label" for="signup-password">Password</label>
-            <input type="password" id="signup-password" class="signup-input" style="max-width:100%;" placeholder="Create password" required>
+            <div class="input-wrapper">
+              <input type="password" id="signup-password" class="signup-input auth-input-cyber" placeholder="Create password" required>
+            </div>
             <div class="password-strength" id="password-strength-indicator">
               <div class="strength-bar" id="strength-bar"></div>
               <span class="strength-text" id="strength-text" style="color:var(--muted)">Weak</span>
@@ -2471,10 +2637,12 @@
           </div>
           <div class="auth-field">
             <label class="auth-label" for="signup-confirm">Confirm Password</label>
-            <input type="password" id="signup-confirm" class="signup-input" style="max-width:100%;" placeholder="Confirm password" required>
+            <div class="input-wrapper">
+              <input type="password" id="signup-confirm" class="signup-input auth-input-cyber" placeholder="Confirm password" required>
+            </div>
             <div class="validation-feedback" id="confirm-feedback"></div>
           </div>
-          <button type="submit" class="start-btn auth-submit-btn" id="signup-submit-btn" disabled>Create Account</button>
+          <button type="submit" class="auth-submit-btn" id="signup-submit-btn" disabled>Create Account</button>
           <p class="auth-terms">By creating an account, you agree to the VYBE Terms and Privacy Policy.</p>
         </form>
       </div>

@@ -539,7 +539,7 @@ const VybeSocial = (() => {
       const email = DOM.signupEmail?.value.trim();
       const password = DOM.signupPassword?.value;
 
-      DOM.signupSubmitBtn.textContent = 'Creating Account...';
+      DOM.signupSubmitBtn.innerHTML = '<span class="auth-spinner"></span> Creating Account...';
       DOM.signupSubmitBtn.disabled = true;
 
       try {
@@ -567,7 +567,9 @@ const VybeSocial = (() => {
         _showToast('⚠️ ' + err.message, 'error');
         _validateSignupForm();
       } finally {
-        if (DOM.signupSubmitBtn) DOM.signupSubmitBtn.textContent = 'Create Account';
+        if (DOM.signupSubmitBtn) {
+          DOM.signupSubmitBtn.innerHTML = 'Create Account';
+        }
       }
     });
 
@@ -577,7 +579,7 @@ const VybeSocial = (() => {
       const password = DOM.loginPassword?.value;
       const rememberMe = DOM.loginRemember?.checked || false;
 
-      DOM.loginSubmitBtn.textContent = 'Logging in...';
+      DOM.loginSubmitBtn.innerHTML = '<span class="auth-spinner"></span> Logging in...';
       DOM.loginSubmitBtn.disabled = true;
 
       try {
@@ -621,7 +623,7 @@ const VybeSocial = (() => {
         _showToast('⚠️ ' + err.message, 'error');
       } finally {
         if (DOM.loginSubmitBtn) {
-          DOM.loginSubmitBtn.textContent = 'Login';
+          DOM.loginSubmitBtn.innerHTML = 'Login';
           DOM.loginSubmitBtn.disabled = false;
         }
       }
