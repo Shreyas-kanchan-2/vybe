@@ -34,18 +34,21 @@
   color-scheme: dark;
 }
 
-/* Mobile-specific glow tuning (Reduce spread by ~30% and opacity by ~35%) */
+/* Mobile-specific polish (Increase text contrast, clean black shadows, soft glows) */
 @media (max-width: 768px) {
   :root {
-    --border-glow: rgba(var(--primary-rgb), 0.10);
-    --border-glow-soft: rgba(var(--primary-rgb), 0.06);
-    --border-glow-heavy: rgba(var(--primary-rgb), 0.22);
-    --shadow-card: 0 6px 15px rgba(0, 0, 0, 0.6), 0 0 10px rgba(var(--primary-rgb), 0.05);
-    --shadow-outline-active: 0 0 8px rgba(var(--primary-rgb), 0.20);
-    --shadow-btn: 0 4px 10px rgba(var(--primary-rgb), 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.5);
-    --shadow-btn-hover: 0 6px 18px rgba(var(--primary-rgb), 0.26), inset 0 1px 1px rgba(255, 255, 255, 0.6);
-    --shadow-modal: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 56px rgba(var(--primary-rgb), 0.03);
-    --shadow-avatar: 0 0 16px rgba(var(--primary-rgb), 0.25);
+    --white: #FAFAF9;
+    --muted: #A3A39C;
+    --border-glow: rgba(var(--primary-rgb), 0.06);
+    --border-glow-soft: rgba(var(--primary-rgb), 0.04);
+    --border-glow-heavy: rgba(var(--primary-rgb), 0.15);
+    --shadow-card: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 7.5px rgba(var(--primary-rgb), 0.03);
+    --shadow-outline-active: 0 0 6px rgba(var(--primary-rgb), 0.12);
+    --shadow-btn: 0 2px 4px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-btn-hover: 0 4px 8px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.3);
+    --shadow-btn-active: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-modal: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 30px rgba(var(--primary-rgb), 0.02);
+    --shadow-avatar: 0 0 10px rgba(var(--primary-rgb), 0.15);
   }
 }
 
@@ -482,7 +485,7 @@ body {
 }
 
 .msg.has-media .msg-bubble:hover {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 15px rgba(var(--primary-rgb), 0.08);
+  box-shadow: var(--shadow-card);
   border-color: rgba(var(--primary-rgb), 0.3) !important;
 }
 
@@ -2606,4 +2609,70 @@ body {
 .vybe-toast-success { border-left: 4px solid var(--acid); }
 .vybe-toast-error { border-left: 4px solid var(--coral); }
 .vybe-toast-info { border-left: 4px solid #00D4FF; }
+
+/* Mobile-specific overrides for premium aesthetics, clean drop shadows, and glassmorphism selector states */
+@media (max-width: 768px) {
+  .start-btn:hover {
+    box-shadow: var(--shadow-btn-hover) !important;
+  }
+  .message-pill-container:focus-within {
+    box-shadow: 0 0 6px rgba(var(--primary-rgb), 0.04), inset 0 0 10px rgba(0, 0, 0, 0.8) !important;
+  }
+  .pill-icon-btn:hover {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
+  }
+  .next-btn:hover {
+    box-shadow: var(--shadow-btn-hover) !important;
+  }
+  .reply-preview-bar {
+    box-shadow: 0 0 2px rgba(var(--primary-rgb), 0.2) !important;
+  }
+  .msg-reply-btn:hover {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
+  }
+  .msg.in .msg-reply-box::before {
+    box-shadow: 0 0 2px rgba(var(--primary-rgb), 0.2) !important;
+  }
+  .close-modal-btn:hover {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
+  }
+  .media-preview-container {
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.8), 0 0 5px rgba(var(--primary-rgb), 0.02) !important;
+  }
+  .send-media-btn:hover {
+    box-shadow: var(--shadow-btn-hover) !important;
+  }
+  .caption-pill-container:focus-within {
+    box-shadow: 0 0 6px rgba(var(--primary-rgb), 0.04), inset 0 0 10px rgba(0, 0, 0, 0.8) !important;
+  }
+  .view-once-toggle-btn.active {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
+  }
+  .view-once-pill-toggle.active {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
+  }
+  .vhomie-request-popup {
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(var(--primary-rgb), 0.03) !important;
+  }
+  #vhomie-input:focus {
+    box-shadow: 0 0 6px rgba(var(--primary-rgb), 0.04), inset 0 0 10px rgba(0, 0, 0, 0.8) !important;
+  }
+
+  /* 3. Premium Mood & Mode selector styling on mobile */
+  .mood-pill, .mode-pill {
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    background: rgba(255, 255, 255, 0.02) !important;
+    color: var(--muted) !important;
+  }
+  .mood-pill.active, .mode-pill.active {
+    background: rgba(255, 255, 255, 0.08) !important;
+    backdrop-filter: blur(10px) !important;
+    border-color: var(--acid) !important;
+    color: var(--white) !important;
+    font-weight: 600 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15),
+                inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+                0 4px 12px rgba(0, 0, 0, 0.4) !important;
+  }
+}
 
