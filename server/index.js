@@ -20,10 +20,17 @@ const socialController = require('./controllers/socialController');
 const mongoose = require('mongoose');
 const Waitlist = require('./models/Waitlist');
 
+let dbError = null;
 // Connect to MongoDB
 mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('📦 Connected to MongoDB'))
-  .catch(err => console.error('MongoDB connection error:', err));
+  .then(() => {
+    console.log('📦 Connected to MongoDB');
+    dbError = null;
+  })
+  .catch(err => {
+    console.error('MongoDB connection error:', err);
+    dbError = err.message || err.toString();
+  });
 
 const app = express();
 const server = http.createServer(app);
@@ -106,6 +113,19 @@ app.get('/', (req, res) => {
 // Health check
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', uptime: process.uptime(), timestamp: Date.now() });
+});
+
+// Database debug endpoint
+app.get('/api/debug-db', (req, res) => {
+  const uri = process.env.MONGO_URI || '';
+  const maskedUri = uri.replace(/:([^@]+)@/, ':****@');
+  res.json({
+    readyState: mongoose.connection.readyState,
+    readyStateText: ['disconnected', 'connected', 'connecting', 'disconnecting'][mongoose.connection.readyState],
+    hasUri: !!uri,
+    maskedUri: maskedUri || '(empty)',
+    dbError: dbError || 'none'
+  });
 });
 
 // Waitlist signup (stores email in MongoDB collection)
