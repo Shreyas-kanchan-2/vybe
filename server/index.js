@@ -228,13 +228,14 @@ app.post('/api/media/upload', upload.fields([
     let nsfw = false;
     let nsfwScore = 0;
 
-    // Analyze main file if image, otherwise analyze thumbnail
-    if (file.mimetype.startsWith('image/')) {
-      const result = await analyzeImage(file.path);
+    // Optimize: Analyze the smaller client-generated thumbnail first if available (for both images and videos)
+    // to prevent CPU blocking and memory OOM on large original files.
+    if (thumbnailFile) {
+      const result = await analyzeImage(thumbnailFile.path);
       nsfw = result.nsfw;
       nsfwScore = result.score;
-    } else if (thumbnailFile) {
-      const result = await analyzeImage(thumbnailFile.path);
+    } else if (file.mimetype.startsWith('image/')) {
+      const result = await analyzeImage(file.path);
       nsfw = result.nsfw;
       nsfwScore = result.score;
     }

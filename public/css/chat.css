@@ -25,12 +25,26 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; height: -webkit-fill-available; overflow: hidden; }
+html, body {
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+}
 
 body {
   background: var(--black);
   color: var(--white);
   font-family: 'DM Sans', sans-serif;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* ── SCREENS ── */
@@ -236,7 +250,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 20px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 20px 12px;
   border-bottom: 1px solid var(--border);
   background: rgba(8,8,8,0.97);
   backdrop-filter: blur(8px);
@@ -484,7 +498,7 @@ body {
 
 /* ── INPUT ── */
 .chat-input-area {
-  padding: 12px 16px 20px;
+  padding: 12px 16px calc(20px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -1070,7 +1084,7 @@ body {
    REACTIONS POPUP MENU
 ═══════════════════════════════════════════════════════════════ */
 .reaction-menu {
-  position: fixed;
+  position: absolute;
   background: rgba(17,17,17,0.96);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
@@ -1332,7 +1346,7 @@ body {
 
 /* ── MODALS (General) ── */
 .media-modal-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
   background: rgba(8, 8, 8, 0.94);
   backdrop-filter: blur(12px);
@@ -1659,7 +1673,7 @@ body {
 
 /* ── FULLSCREEN MEDIA VIEWER ── */
 .media-viewer-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
   background: #000;
   z-index: 100000;
@@ -2026,7 +2040,7 @@ body {
 
 /* Profile Drawer */
 .profile-drawer-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
   background: rgba(8, 8, 8, 0.6);
   backdrop-filter: blur(8px);
@@ -2041,7 +2055,7 @@ body {
 }
 
 .profile-drawer {
-  position: fixed;
+  position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
@@ -2314,7 +2328,7 @@ body {
 
 /* VHOMIE Request Popup */
 .vhomie-request-popup {
-  position: fixed;
+  position: absolute;
   top: 24px;
   left: 50%;
   transform: translateX(-50%) translateY(-150px);
@@ -2388,7 +2402,7 @@ body {
 
 /* VHOMIES Private Chat Screen */
 .vhomie-chat-screen {
-  position: fixed;
+  position: absolute;
   inset: 0;
   background: var(--bg);
   z-index: 10000;
@@ -2402,7 +2416,7 @@ body {
 }
 
 .vh-chat-header {
-  padding: 16px 24px;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 24px 16px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -2501,7 +2515,7 @@ body {
 .msg-expiry-chip.urgent { color: var(--coral); background: rgba(255, 77, 109, 0.15); }
 
 .vh-input-area {
-  padding: 16px 24px;
+  padding: 16px 24px calc(16px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
   position: relative;
 }

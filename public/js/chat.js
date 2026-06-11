@@ -1526,3 +1526,40 @@ if (submitReportBtn) {
   });
 }
 
+// ─── VISUAL VIEWPORT KEYBOARD FIX (WhatsApp Style) ───
+if (window.visualViewport) {
+  const resizeHandler = () => {
+    const vh = window.visualViewport.height;
+    // Set the body height to match the visual viewport height exactly
+    document.body.style.height = `${vh}px`;
+    
+    // On iOS, if offsetTop is greater than 0 (due to focus scroll), we align the body top
+    document.body.style.top = `${window.visualViewport.offsetTop}px`;
+
+    // Automatically scroll active chat messages to bottom on keyboard resize
+    const messagesArea = document.getElementById('messages-area');
+    if (messagesArea && document.getElementById('chat-screen').classList.contains('active')) {
+      messagesArea.scrollTop = messagesArea.scrollHeight;
+    }
+    
+    // Automatically scroll private chat messages to bottom on keyboard resize
+    const vhMessagesArea = document.getElementById('vhomie-messages-area');
+    if (vhMessagesArea && document.getElementById('vhomie-chat-screen').classList.contains('active')) {
+      vhMessagesArea.scrollTop = vhMessagesArea.scrollHeight;
+    }
+  };
+
+  window.visualViewport.addEventListener('resize', resizeHandler);
+  window.visualViewport.addEventListener('scroll', resizeHandler);
+  
+  // Run once on load to establish correct boundaries
+  window.addEventListener('load', resizeHandler);
+}
+
+// Lock window scroll to (0,0) to prevent layout viewport jumps
+window.addEventListener('scroll', () => {
+  if (window.scrollX !== 0 || window.scrollY !== 0) {
+    window.scrollTo(0, 0);
+  }
+});
+
