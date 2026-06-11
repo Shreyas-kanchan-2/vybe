@@ -58,7 +58,8 @@ html, body {
   height: 100dvh;
   overflow: hidden;
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 100%;
 }
 
@@ -67,7 +68,8 @@ body {
   color: var(--white);
   font-family: 'DM Sans', sans-serif;
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   height: 100dvh;
@@ -78,6 +80,12 @@ body {
 /* ── SCREENS ── */
 .screen { display: none; height: 100%; height: 100dvh; }
 .screen.active { display: flex; flex-direction: column; }
+
+.chat-container, .chat-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
 
 /* ── SETUP SCREEN ── */
 #setup-screen { align-items: center; justify-content: center; overflow-y: auto; }
@@ -2449,6 +2457,7 @@ body {
   display: flex;
   align-items: center;
   gap: 16px;
+  flex-shrink: 0;
 }
 .vh-back-btn, .vh-close-btn {
   background: none;
@@ -2546,6 +2555,7 @@ body {
   padding: 16px 24px calc(16px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
   position: relative;
+  flex-shrink: 0;
 }
 .vhomie-typing-indicator {
   position: absolute;
@@ -2612,6 +2622,9 @@ body {
 
 /* Mobile-specific overrides for premium aesthetics, clean drop shadows, and glassmorphism selector states */
 @media (max-width: 768px) {
+  .screen {
+    height: 100% !important;
+  }
   .start-btn:hover {
     box-shadow: var(--shadow-btn-hover) !important;
   }

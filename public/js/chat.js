@@ -1532,19 +1532,21 @@ if (window.visualViewport) {
   const resizeHandler = () => {
     const vh = window.visualViewport.height;
     // Set the body height to match the visual viewport height exactly
+    document.body.style.bottom = 'auto';
     document.body.style.height = `${vh}px`;
     
     // On iOS, if offsetTop is greater than 0 (due to focus scroll), we align the body top
     document.body.style.top = `${window.visualViewport.offsetTop}px`;
 
     // Automatically scroll active chat messages to bottom on keyboard resize
+    const chatScreen = document.getElementById('chat-screen');
     const messagesArea = document.getElementById('messages-area');
-    if (messagesArea && document.getElementById('chat-screen').classList.contains('active')) {
+    const vhMessagesArea = document.getElementById('vhomie-messages-area');
+    if (messagesArea && chatScreen && chatScreen.classList.contains('active')) {
       messagesArea.scrollTop = messagesArea.scrollHeight;
     }
     
     // Automatically scroll private chat messages to bottom on keyboard resize
-    const vhMessagesArea = document.getElementById('vhomie-messages-area');
     if (vhMessagesArea && document.getElementById('vhomie-chat-screen').classList.contains('active')) {
       vhMessagesArea.scrollTop = vhMessagesArea.scrollHeight;
     }
