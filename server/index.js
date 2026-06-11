@@ -31,7 +31,7 @@ const server = http.createServer(app);
 // ─── CORS ────────────────────────────────────────────────────────
 const allowedOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim())
-  : ['https://vybeconnect.in', 'https://www.vybeconnect.in'];
+  : ['https://vybeconnect.in', 'https://www.vybeconnect.in', 'https://vybe-6vjl.onrender.com'];
 
 const corsOptions = {
   origin: (origin, callback) => {
@@ -44,7 +44,11 @@ const corsOptions = {
       return callback(null, true);
     }
 
-    if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+    if (
+      allowedOrigins.includes(origin) ||
+      allowedOrigins.includes('*') ||
+      origin.endsWith('.onrender.com')
+    ) {
       return callback(null, true);
     }
 
