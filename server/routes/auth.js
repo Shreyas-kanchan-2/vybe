@@ -5,9 +5,22 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const User = require('../models/User');
+const { sendVerificationEmail } = require('../mailer');
 
-const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'vybe_secret_access_key_2026';
-const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'vybe_secret_refresh_key_2026';
+let JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET;
+let JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
+
+if (!JWT_ACCESS_SECRET || !JWT_REFRESH_SECRET) {
+  if (process.env.NODE_ENV === 'production') {
+    console.warn('⚠️ WARNING: JWT_ACCESS_SECRET or JWT_REFRESH_SECRET is not configured. Generating secure random keys for this session to prevent token spoofing.');
+    JWT_ACCESS_SECRET = JWT_ACCESS_SECRET || crypto.randomBytes(32).toString('hex');
+    JWT_REFRESH_SECRET = JWT_REFRESH_SECRET || crypto.randomBytes(32).toString('hex');
+  } else {
+    console.warn('⚠️ WARNING: JWT secrets are missing. Falling back to development defaults.');
+    JWT_ACCESS_SECRET = JWT_ACCESS_SECRET || 'vybe_secret_access_key_2026';
+    JWT_REFRESH_SECRET = JWT_REFRESH_SECRET || 'vybe_secret_refresh_key_2026';
+  }
+}
 
 // Rate limiter middleware (in-memory)
 const rateLimitWindow = 15 * 60 * 1000; // 15 mins
@@ -159,16 +172,17 @@ router.post('/signup', async (req, res) => {
 
     await user.save();
 
-    // Print verification URL to console for testing/resend Simulation
+    // Generate verification link using APP_URL
     const port = process.env.PORT || 3000;
-    const verificationUrl = `http://localhost:${port}/api/auth/verify?token=${verificationToken}`;
-    console.log(`
-    ========================================================================
-    📧 [EMAIL VERIFICATION SENT]
-    To: ${normalizedEmail}
-    Verify Link: ${verificationUrl}
-    ========================================================================
-    `);
+    const baseUrl = process.env.APP_URL || `http://localhost:${port}`;
+    const verificationUrl = `${baseUrl}/api/auth/verify?token=${verificationToken}`;
+
+    // Send verification email via Resend
+    try {
+      await sendVerificationEmail(normalizedEmail, name.trim(), verificationUrl);
+    } catch (mailErr) {
+      console.error(`[Resend Mail Error] Failed to send verification email to ${normalizedEmail}:`, mailErr.message);
+    }
 
     res.status(201).json({ 
       success: true, 
@@ -274,14 +288,15 @@ router.post('/resend-verification', async (req, res) => {
     await user.save();
 
     const port = process.env.PORT || 3000;
-    const verificationUrl = `http://localhost:${port}/api/auth/verify?token=${verificationToken}`;
-    console.log(`
-    ========================================================================
-    📧 [EMAIL VERIFICATION RESENT]
-    To: ${user.email}
-    Verify Link: ${verificationUrl}
-    ========================================================================
-    `);
+    const baseUrl = process.env.APP_URL || `http://localhost:${port}`;
+    const verificationUrl = `${baseUrl}/api/auth/verify?token=${verificationToken}`;
+
+    // Send verification email via Resend
+    try {
+      await sendVerificationEmail(user.email, user.name || user.username, verificationUrl);
+    } catch (mailErr) {
+      console.error(`[Resend Mail Error] Failed to resend verification email to ${user.email}:`, mailErr.message);
+    }
 
     res.json({ success: true, message: 'Verification link resent successfully.' });
   } catch (err) {

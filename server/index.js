@@ -18,6 +18,7 @@ const path = require('path');
 const setupSockets = require('./socket');
 const socialController = require('./controllers/socialController');
 const mongoose = require('mongoose');
+const Waitlist = require('./models/Waitlist');
 
 // Connect to MongoDB
 mongoose.connect(process.env.MONGO_URI)
@@ -28,14 +29,39 @@ const app = express();
 const server = http.createServer(app);
 
 // ─── CORS ────────────────────────────────────────────────────────
-app.use(cors({ origin: '*' }));
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim())
+  : ['https://vybeconnect.in', 'https://www.vybeconnect.in'];
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow server-to-server or REST clients with no origin headers
+    if (!origin) return callback(null, true);
+
+    // Automatically allow localhost in non-production environments
+    const isLocal = origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:') || origin === 'http://localhost' || origin === 'http://127.0.0.1';
+    if (isLocal && process.env.NODE_ENV !== 'production') {
+      return callback(null, true);
+    }
+
+    if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+      return callback(null, true);
+    }
+
+    return callback(new Error(`Origin ${origin} not allowed by CORS`));
+  },
+  credentials: true
+};
+
+app.use(cors(corsOptions));
 app.use(express.json());
 
 // ─── SOCKET.IO ───────────────────────────────────────────────────
 const io = new Server(server, {
   cors: {
-    origin: "*",
-    methods: ['GET', 'POST']
+    origin: corsOptions.origin,
+    methods: ['GET', 'POST'],
+    credentials: true
   },
   pingTimeout: 60000,
   pingInterval: 25000
@@ -71,24 +97,70 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', uptime: process.uptime(), timestamp: Date.now() });
 });
 
-// Waitlist signup (stores email in memory — replace with DB later)
-const waitlist = [];
-app.post('/api/waitlist', (req, res) => {
-  const { email } = req.body;
-  if (!email || !email.includes('@')) {
-    return res.status(400).json({ error: 'Invalid email' });
+// Waitlist signup (stores email in MongoDB collection)
+app.post('/api/waitlist', async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    if (!email || !email.includes('@')) {
+      return res.status(400).json({ error: 'Invalid email' });
+    }
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // Check if duplicate
+    const duplicate = await Waitlist.findOne({ email: normalizedEmail });
+    if (duplicate) {
+      const count = await Waitlist.countDocuments();
+      return res.json({ message: 'Already on list', count });
+    }
+
+    const entry = new Waitlist({ email: normalizedEmail });
+    await entry.save();
+
+    const count = await Waitlist.countDocuments();
+    console.log(`📧 New waitlist signup: ${normalizedEmail} (total: ${count})`);
+    res.json({ message: 'Added to waitlist', count });
+  } catch (err) {
+    next(err);
   }
-  if (waitlist.find(e => e.email === email)) {
-    return res.json({ message: 'Already on list', count: waitlist.length });
-  }
-  waitlist.push({ email, joinedAt: new Date().toISOString() });
-  console.log(`📧 New waitlist signup: ${email} (total: ${waitlist.length})`);
-  res.json({ message: 'Added to waitlist', count: waitlist.length });
 });
 
 // Get waitlist count (public)
-app.get('/api/waitlist/count', (req, res) => {
-  res.json({ count: waitlist.length + 2847 }); // base count for social proof
+app.get('/api/waitlist/count', async (req, res, next) => {
+  try {
+    const count = await Waitlist.countDocuments();
+    res.json({ count: count + 2847 }); // base count for social proof
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Dynamic ICE/TURN configuration endpoint
+app.get('/api/webrtc/ice', async (req, res) => {
+  const meteredApiKey = process.env.METERED_API_KEY;
+  const meteredSubdomain = process.env.METERED_SUBDOMAIN;
+
+  if (meteredApiKey && meteredSubdomain) {
+    try {
+      console.log('[WebRTC ICE] Querying Metered.ca TURN credentials...');
+      const response = await fetch(`https://${meteredSubdomain}.metered.ca/api/v1/turn/credentials?apiKey=${meteredApiKey}`);
+      if (response.ok) {
+        const iceServers = await response.json();
+        return res.json({ iceServers });
+      } else {
+        console.error('[WebRTC ICE] Metered API error:', response.statusText);
+      }
+    } catch (err) {
+      console.error('[WebRTC ICE] Fetching Metered credentials failed:', err.message);
+    }
+  }
+
+  // Fallback to Google STUN only
+  res.json({
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ]
+  });
 });
 
 // ─── VIEW ONCE MEDIA SYSTEM ──────────────────────────────────────
@@ -164,7 +236,7 @@ app.post('/api/media/upload', upload.fields([
     }
 
     // Register media
-    const media = registerMedia({
+    const media = await registerMedia({
       file,
       thumbnailFile,
       viewOnce,
@@ -178,8 +250,8 @@ app.post('/api/media/upload', upload.fields([
     res.json({
       mediaId: media.id,
       viewOnce: media.viewOnce,
-      expiresAt: media.expiresAt,
-      expiresIn: Math.round((media.expiresAt - Date.now()) / 1000),
+      expiresAt: media.expiresAt.getTime(),
+      expiresIn: Math.round((media.expiresAt.getTime() - Date.now()) / 1000),
       nsfw: media.nsfw,
       thumbnailUrl: `/api/media/thumbnail/${media.id}`
     });
@@ -189,8 +261,8 @@ app.post('/api/media/upload', upload.fields([
 });
 
 // 2. Serve Media Thumbnail endpoint
-app.get('/api/media/thumbnail/:mediaId', (req, res) => {
-  const media = getMedia(req.params.mediaId);
+app.get('/api/media/thumbnail/:mediaId', async (req, res) => {
+  const media = await getMedia(req.params.mediaId);
   if (!media || !media.thumbnailPath) {
     return res.status(404).send('Thumbnail not found');
   }
@@ -209,9 +281,9 @@ app.get('/api/media/thumbnail/:mediaId', (req, res) => {
 //   403 — requester is not the intended recipient
 //   410 — media already viewed
 //   404 — not found / expired
-app.get('/api/media/view/:mediaId', (req, res) => {
+app.get('/api/media/view/:mediaId', async (req, res) => {
   const mediaId = req.params.mediaId;
-  const media = getMedia(mediaId);
+  const media = await getMedia(mediaId);
 
   if (!media) {
     return res.status(404).send('Media not found or expired.');
@@ -232,7 +304,7 @@ app.get('/api/media/view/:mediaId', (req, res) => {
 
     // atomicViewMedia returns a string for denied states,
     // or { result:'ok', filePath, thumbnailPath, mimeType } for authorized.
-    const authResult = atomicViewMedia(mediaId, requesterSocketId);
+    const authResult = await atomicViewMedia(mediaId, requesterSocketId);
 
     if (typeof authResult === 'string') {
       switch (authResult) {
@@ -304,7 +376,7 @@ app.get('/api/media/view/:mediaId', (req, res) => {
     res.send(buffer);
 
     // Mark as viewed (non-destructive for normal media)
-    viewMedia(mediaId);
+    await viewMedia(mediaId);
   } catch (err) {
     console.error(`[Server Error] Error reading media ${mediaId}:`, err);
     res.status(500).send('Internal Server Error');
@@ -313,7 +385,7 @@ app.get('/api/media/view/:mediaId', (req, res) => {
 
 
 // 4. Report Media endpoint
-app.post('/api/media/report', (req, res) => {
+app.post('/api/media/report', async (req, res) => {
   const { mediaId, reason } = req.body;
   const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
 
@@ -321,10 +393,10 @@ app.post('/api/media/report', (req, res) => {
     return res.status(400).json({ error: 'Media ID is required' });
   }
 
-  const success = reportMedia(mediaId, ip, reason || 'Reported by user');
+  const success = await reportMedia(mediaId, ip, reason || 'Reported by user');
   if (success) {
     // Escalate reporting on the sender user
-    const media = getMedia(mediaId) || getAllMediaRecords().find(m => m.id === mediaId);
+    const media = (await getMedia(mediaId)) || (await getAllMediaRecords()).find(m => m.id === mediaId);
     if (media && media.senderSocketId) {
       const socket = io.sockets.sockets.get(media.senderSocketId);
       if (socket) {
@@ -340,8 +412,23 @@ app.post('/api/media/report', (req, res) => {
 });
 
 // ─── ADMIN MODERATION SYSTEM ─────────────────────────────────────
-const ADMIN_USER = process.env.ADMIN_USER || 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASS || 'vybe2026';
+let ADMIN_USER = process.env.ADMIN_USER;
+let ADMIN_PASS = process.env.ADMIN_PASS;
+
+if (!ADMIN_USER || !ADMIN_PASS) {
+  if (process.env.NODE_ENV === 'production') {
+    console.warn('⚠️ WARNING: ADMIN_USER and ADMIN_PASS are not configured in environment variables. Generating secure random credentials to prevent unauthorized access.');
+    const crypto = require('crypto');
+    ADMIN_USER = crypto.randomBytes(8).toString('hex');
+    ADMIN_PASS = crypto.randomBytes(16).toString('hex');
+    // We intentionally do not log the generated credentials to console in production for security.
+  } else {
+    console.warn('⚠️ WARNING: ADMIN_USER and ADMIN_PASS are missing. Falling back to development defaults.');
+    ADMIN_USER = 'admin';
+    ADMIN_PASS = 'vybe2026';
+  }
+}
+
 const ADMIN_TOKEN = Buffer.from(`${ADMIN_USER}:${ADMIN_PASS}`).toString('base64');
 
 function checkAdminAuth(req, res, next) {
@@ -364,14 +451,15 @@ app.post('/api/admin/login', (req, res) => {
 });
 
 // Admin stats
-app.get('/api/admin/stats', checkAdminAuth, (req, res) => {
+app.get('/api/admin/stats', checkAdminAuth, async (req, res) => {
   const { getStats } = require('./matchmaking');
   const { userStats } = require('./moderation');
+  const mediaRecords = await getAllMediaRecords();
   res.json({
     matchmakerStats: getStats(),
     reports: reportsLog,
     userStats,
-    mediaRecords: getAllMediaRecords().map(m => ({
+    mediaRecords: mediaRecords.map(m => ({
       id: m.id,
       originalName: m.originalName,
       mimeType: m.mimeType,
@@ -396,10 +484,10 @@ app.post('/api/admin/ban', checkAdminAuth, (req, res) => {
 });
 
 // Admin action: Delete media permanently
-app.post('/api/admin/delete-media', checkAdminAuth, (req, res) => {
+app.post('/api/admin/delete-media', checkAdminAuth, async (req, res) => {
   const { mediaId } = req.body;
   if (!mediaId) return res.status(400).json({ error: 'Media ID is required' });
-  const success = deleteMediaPermanently(mediaId);
+  const success = await deleteMediaPermanently(mediaId);
   if (success) {
     res.json({ success: true, message: 'Deleted media permanently.' });
   } else {

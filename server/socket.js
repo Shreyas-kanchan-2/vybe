@@ -228,7 +228,7 @@ module.exports = function setupSockets(io) {
 
     // ─── TEXT CHAT ────────────────────────────────────────────────
 
-    socket.on('send_message', ({ roomId, message, anonymous, id, replyTo, media }) => {
+    socket.on('send_message', async ({ roomId, message, anonymous, id, replyTo, media }) => {
       if ((!message || message.trim().length === 0) && !media) return;
       if (message && message.length > 500) return;
 
@@ -259,7 +259,7 @@ module.exports = function setupSockets(io) {
         const roomInfo = getUserRoom(socket.id);
         if (roomInfo) {
           const partnerSocketId = roomInfo.room.users.find(uid => uid !== socket.id);
-          if (partnerSocketId) setRecipient(media.id, partnerSocketId);
+          if (partnerSocketId) await setRecipient(media.id, partnerSocketId);
         }
       }
 

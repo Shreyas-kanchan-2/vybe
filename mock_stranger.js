@@ -1,7 +1,7 @@
 // mock_stranger.js — Simulates a real user searching for a match on all moods
 const { io } = require('socket.io-client');
 
-const SERVER_URL = 'http://localhost:3000';
+const SERVER_URL = process.env.APP_URL || 'http://localhost:3000';
 const MOODS = ['hype', 'lowkey', 'deeptalk', 'silly', '3amfeels', 'boredaf'];
 
 const offlineReplies = [

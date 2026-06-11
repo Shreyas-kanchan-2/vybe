@@ -2,7 +2,7 @@
   "name": "vybe-server",
   "version": "1.0.0",
   "description": "VYBE - Mood-based stranger chat backend",
-  "main": "index.js",
+  "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
     "dev": "nodemon index.js"

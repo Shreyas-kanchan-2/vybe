@@ -1,11 +1,26 @@
 // webrtc.js — WebRTC peer connection for voice and video
 
-const ICE_SERVERS = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
-  ]
-};
+let ICE_SERVERS = null;
+
+async function fetchIceServers() {
+  if (ICE_SERVERS) return ICE_SERVERS;
+  try {
+    const res = await fetch('/api/webrtc/ice');
+    if (res.ok) {
+      const data = await res.json();
+      ICE_SERVERS = data.iceServers;
+      return ICE_SERVERS;
+    }
+  } catch (err) {
+    console.error('[WebRTC] Failed to fetch ICE servers:', err);
+  }
+  // Static fallback if API fails
+  return {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' }
+    ]
+  };
+}
 
 class VybePeer {
   constructor(socket, roomId, mode) {
@@ -40,7 +55,8 @@ class VybePeer {
 
   // Create peer connection
   async createPeer() {
-    this.pc = new RTCPeerConnection(ICE_SERVERS);
+    const servers = await fetchIceServers();
+    this.pc = new RTCPeerConnection(servers);
 
     // Add local tracks
     if (this.localStream) {
