@@ -112,19 +112,12 @@ app.get('/', (req, res) => {
 
 // Health check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', uptime: process.uptime(), timestamp: Date.now() });
-});
-
-// Database debug endpoint
-app.get('/api/debug-db', (req, res) => {
-  const uri = process.env.MONGO_URI || '';
-  const maskedUri = uri.replace(/:([^@]+)@/, ':****@');
-  res.json({
-    readyState: mongoose.connection.readyState,
-    readyStateText: ['disconnected', 'connected', 'connecting', 'disconnecting'][mongoose.connection.readyState],
-    hasUri: !!uri,
-    maskedUri: maskedUri || '(empty)',
-    dbError: dbError || 'none'
+  const dbStatus = ['disconnected', 'connected', 'connecting', 'disconnecting'][mongoose.connection.readyState];
+  res.json({ 
+    status: 'ok', 
+    database: dbStatus,
+    uptime: process.uptime(), 
+    timestamp: Date.now() 
   });
 });
 
@@ -603,11 +596,7 @@ app.get('/api/social/chat/:chatId/messages', async (req, res) => {
 // Global Error Handler Middleware
 app.use((err, req, res, next) => {
   console.error('[Server Error]', err.stack || err);
-  res.status(500).json({ 
-    error: 'Internal Server Error',
-    message: err.message,
-    stack: err.stack
-  });
+  res.status(500).json({ error: 'Internal Server Error' });
 });
 
 // ─── CATCH-ALL — Serve index.html for all routes ─────────────────
