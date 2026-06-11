@@ -30,4 +30,7 @@ userSchema.pre('save', function() {
   this.updatedAt = new Date();
 });
 
+// Index for live case-insensitive check-username queries
+userSchema.index({ username: 1 });
+
 module.exports = mongoose.model('User', userSchema);

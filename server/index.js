@@ -73,12 +73,19 @@ const io = new Server(server, {
 
 setupSockets(io);
 
-// Serve the public folder (your HTML/CSS/JS frontend) with cache-busting headers
+// Serve the public folder (your HTML/CSS/JS frontend) with optimized cache headers
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   setHeaders: (res, filePath) => {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+    if (filePath.endsWith('.html')) {
+      // Never cache HTML layout files so users always see the latest layout
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    } else {
+      // Cache other static assets (JS, CSS, images) but require ETag validation (no-cache)
+      // to ensure clients download updates immediately when they are deployed.
+      res.setHeader('Cache-Control', 'public, no-cache');
+    }
   }
 }));
 
@@ -171,7 +178,6 @@ app.get('/api/webrtc/ice', async (req, res) => {
 const multer = require('multer');
 const fs = require('fs');
 const { registerMedia, getMedia, viewMedia, atomicViewMedia, setRecipient, reportMedia, deleteMediaPermanently, getAllMediaRecords, UPLOAD_DIR } = require('./mediaStore');
-const { analyzeImage } = require('./nsfwDetector');
 const { banUser, reportsLog, isBanned } = require('./moderation');
 
 // Multer Disk storage
@@ -223,6 +229,8 @@ app.post('/api/media/upload', upload.fields([
     const expirySeconds = viewOnce ? 3600 : 86400; // 1 hour for view-once, 24 hours for normal media
     const senderSocketId = req.body.senderSocketId || '';
     const roomId = req.body.roomId || '';
+
+    const { analyzeImage } = require('./nsfwDetector');
 
     // Run NSFW skin tone analysis
     let nsfw = false;
@@ -575,7 +583,11 @@ app.get('/api/social/chat/:chatId/messages', async (req, res) => {
 // Global Error Handler Middleware
 app.use((err, req, res, next) => {
   console.error('[Server Error]', err.stack || err);
-  res.status(500).json({ error: 'Internal Server Error' });
+  res.status(500).json({ 
+    error: 'Internal Server Error',
+    message: err.message,
+    stack: err.stack
+  });
 });
 
 // ─── CATCH-ALL — Serve index.html for all routes ─────────────────

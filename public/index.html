@@ -2775,7 +2775,7 @@
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       // Initialize connection strictly for social features (not matchmaking)
-      const socket = io({ transports: ['websocket', 'polling'] });
+      const socket = io({ transports: ['websocket'] });
       VybeSocial.init(socket);
     });
   </script>

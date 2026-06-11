@@ -9,4 +9,7 @@ const vhomieSchema = new mongoose.Schema({
 // Compound index to prevent duplicate friendships
 vhomieSchema.index({ user1: 1, user2: 1 }, { unique: true });
 
+// Standalone index for user2 for fast OR queries in socialController
+vhomieSchema.index({ user2: 1 });
+
 module.exports = mongoose.model('Vhomie', vhomieSchema);

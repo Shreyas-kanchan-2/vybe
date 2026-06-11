@@ -9,4 +9,8 @@ const notificationSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+// Indexes for fast unread notifications count and notifications history retrieval
+notificationSchema.index({ userId: 1, read: 1 });
+notificationSchema.index({ userId: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Notification', notificationSchema);

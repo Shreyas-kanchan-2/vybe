@@ -13,4 +13,7 @@ const messageSchema = new mongoose.Schema({
 // TTL index to automatically delete messages when expiresAt is reached
 messageSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
+// Compound index for fast chat history retrieval
+messageSchema.index({ chatId: 1, createdAt: 1 });
+
 module.exports = mongoose.model('Message', messageSchema);

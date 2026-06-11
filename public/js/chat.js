@@ -5,7 +5,7 @@
 // will fail to parse entirely, breaking ALL functionality.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const socket = io(window.location.origin);
+const socket = io(window.location.origin, { transports: ['websocket'] });
 // Initialize Social modules
 VybeSocial.init(socket);
 VhomieChat.init(socket, VybeSocial.getUserId());
@@ -277,13 +277,14 @@ function showFloatingReaction(emoji) {
 }
 
 // ─── NEXT BUTTON (inline rematch) ───────────────────────────────────────────────────────────────
-document.getElementById('next-btn').addEventListener('click', () => {
-  if (!currentRoom) {
-    // Not in a room (e.g. after a partner disconnected and rematch is ongoing)
-    // Just restart the search
-    startRematch();
+document.getElementById('next-btn').addEventListener('click', function () {
+  const nextBtn = document.getElementById('next-btn');
+  // Prevent spam clicks if searching is already active
+  if (nextBtn.classList.contains('searching') || !currentRoom) {
+    console.log('[Matchmaker Client] Click ignored: search is already in progress.');
     return;
   }
+
   socket.emit('skip'); // tell server to leave current room
   startRematch();      // show overlay + queue up find_match
 });

@@ -1,5 +1,15 @@
 // nsfwDetector.js — Pure JS lightweight skin-tone analyzer for NSFW detection
-const { Jimp, intToRGBA } = require('jimp');
+let JimpInstance = null;
+let intToRGBAInstance = null;
+
+function loadJimp() {
+  if (!JimpInstance) {
+    const jimp = require('jimp');
+    JimpInstance = jimp.Jimp;
+    intToRGBAInstance = jimp.intToRGBA;
+  }
+  return { Jimp: JimpInstance, intToRGBA: intToRGBAInstance };
+}
 
 /**
  * Checks if a pixel matches skin-tone ranges in RGB/YCbCr-approx color space.
@@ -28,6 +38,8 @@ async function analyzeImage(imagePath) {
     if (!imagePath) {
       return { nsfw: false, score: 0 };
     }
+
+    const { Jimp, intToRGBA } = loadJimp();
 
     // Load the image using Jimp
     const image = await Jimp.read(imagePath);

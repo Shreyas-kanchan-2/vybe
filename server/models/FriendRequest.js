@@ -10,4 +10,7 @@ const friendRequestSchema = new mongoose.Schema({
 // Prevent duplicate requests
 friendRequestSchema.index({ senderId: 1, receiverId: 1 }, { unique: true });
 
+// Index for received friend request inbox queries
+friendRequestSchema.index({ receiverId: 1, status: 1, createdAt: -1 });
+
 module.exports = mongoose.model('FriendRequest', friendRequestSchema);
