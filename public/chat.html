@@ -292,12 +292,7 @@
 
   <!-- AGE VERIFICATION POPUP -->
   <style>
-    /* P3 wide-gamut override — mirrors the chat.css variable for consistency */
-    @media (color-gamut: p3) {
-      :root {
-        --acid: #C8F500;
-      }
-    }
+
 
     .age-popup-overlay {
       position: absolute;
@@ -376,7 +371,7 @@
 
     .btn-popup-confirm:hover {
       transform: scale(1.04);
-      box-shadow: 0 0 36px rgba(202, 255, 0, 0.45);
+      box-shadow: 0 0 36px rgba(var(--primary-rgb), 0.45);
     }
 
     .btn-popup-exit {

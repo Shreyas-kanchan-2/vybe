@@ -828,7 +828,7 @@ const VybeSocial = (() => {
     if (DOM.setupEmailBadge) {
       if (user.emailVerified) {
         DOM.setupEmailBadge.textContent = '✓ Verified';
-        DOM.setupEmailBadge.style.background = 'rgba(202, 255, 0, 0.1)';
+        DOM.setupEmailBadge.style.background = 'rgba(var(--primary-rgb), 0.1)';
         DOM.setupEmailBadge.style.color = 'var(--acid)';
       } else {
         DOM.setupEmailBadge.textContent = '⚠ Not Verified';

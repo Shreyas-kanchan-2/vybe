@@ -15,19 +15,13 @@
       --black: #080808;
       --acid: #CAFF00;
       --primary: #CAFF00;
+      --primary-rgb: 202, 255, 0;
       --coral: #FF4D6D;
       --blue: #00D4FF;
       --white: #F5F5F0;
       --muted: #888880;
       --card: #111111;
       --border: #222222;
-    }
-
-    @media (color-gamut: p3) {
-      :root {
-        --acid: #C8F500;
-        --primary: #C8F500;
-      }
     }
 
     *,
@@ -104,7 +98,7 @@
 
     .nav-cta:hover {
       transform: scale(1.05);
-      box-shadow: 0 0 24px rgba(202, 255, 0, 0.35);
+      box-shadow: 0 0 24px rgba(var(--primary-rgb), 0.35);
     }
 
     .container {

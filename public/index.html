@@ -15,6 +15,24 @@
       --black: #080808;
       --acid: #CAFF00;
       --primary: #CAFF00;
+      --primary-rgb: 202, 255, 0;
+
+      /* Centralized Gradients */
+      --primary-grad-start: #CAFF00;
+      --primary-grad-end: #9BBF00;
+      --primary-grad-hover-start: #D4FF33;
+      --primary-grad-hover-end: #B3E600;
+
+      /* Centralized Glows & Shadows (Desktop Defaults) */
+      --border-glow: rgba(var(--primary-rgb), 0.15);
+      --border-glow-soft: rgba(var(--primary-rgb), 0.10);
+      --border-glow-heavy: rgba(var(--primary-rgb), 0.35);
+      --shadow-card: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 15px rgba(var(--primary-rgb), 0.08);
+      --shadow-outline-active: 0 0 12px rgba(var(--primary-rgb), 0.3);
+      --shadow-btn: 0 4px 15px rgba(var(--primary-rgb), 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+      --shadow-btn-hover: 0 8px 25px rgba(var(--primary-rgb), 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+      --shadow-modal: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 80px rgba(var(--primary-rgb), 0.05);
+
       /* alias for consistent reference */
       --coral: #FF4D6D;
       --blue: #00D4FF;
@@ -27,12 +45,17 @@
       --text: var(--white);
     }
 
-    /* Wide-gamut (P3) displays render #CAFF00 significantly more neon.
-       Shift to a slightly cooler tone so mobile matches desktop perception. */
-    @media (color-gamut: p3) {
+    /* Mobile-specific glow tuning (Reduce spread by ~30% and opacity by ~35%) */
+    @media (max-width: 768px) {
       :root {
-        --acid: #C8F500;
-        --primary: #C8F500;
+        --border-glow: rgba(var(--primary-rgb), 0.10);
+        --border-glow-soft: rgba(var(--primary-rgb), 0.06);
+        --border-glow-heavy: rgba(var(--primary-rgb), 0.22);
+        --shadow-card: 0 6px 15px rgba(0, 0, 0, 0.6), 0 0 10px rgba(var(--primary-rgb), 0.05);
+        --shadow-outline-active: 0 0 8px rgba(var(--primary-rgb), 0.20);
+        --shadow-btn: 0 4px 10px rgba(var(--primary-rgb), 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+        --shadow-btn-hover: 0 6px 18px rgba(var(--primary-rgb), 0.26), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+        --shadow-modal: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 56px rgba(var(--primary-rgb), 0.03);
       }
     }
 
@@ -161,7 +184,7 @@
 
     .nav-cta:hover {
       transform: scale(1.05);
-      box-shadow: 0 0 24px rgba(202, 255, 0, 0.35);
+      box-shadow: 0 0 24px rgba(var(--primary-rgb), 0.35);
     }
 
     /* Hero CTA buttons */
@@ -193,7 +216,7 @@
 
     .btn-primary:hover {
       transform: scale(1.04);
-      box-shadow: 0 0 36px rgba(202, 255, 0, 0.45);
+      box-shadow: 0 0 36px rgba(var(--primary-rgb), 0.45);
     }
 
     .btn-secondary {
@@ -316,8 +339,8 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(202, 255, 0, 0.08);
-      border: 1px solid rgba(202, 255, 0, 0.2);
+      background: rgba(var(--primary-rgb), 0.08);
+      border: 1px solid rgba(var(--primary-rgb), 0.2);
       padding: 8px 16px;
       border-radius: 100px;
       font-size: 12px;
@@ -503,7 +526,7 @@
 
     .signup-input:focus {
       border-color: var(--acid);
-      box-shadow: 0 0 0 3px rgba(202, 255, 0, 0.08);
+      box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.08);
     }
 
     .signup-btn {
@@ -521,7 +544,7 @@
 
     .signup-btn:hover {
       transform: scale(1.04);
-      box-shadow: 0 0 32px rgba(202, 255, 0, 0.4);
+      box-shadow: 0 0 32px rgba(var(--primary-rgb), 0.4);
     }
 
     .signup-note {
@@ -706,7 +729,7 @@
       content: '';
       position: absolute;
       inset: 0;
-      background: radial-gradient(circle at top left, var(--card-glow, rgba(202, 255, 0, 0.05)), transparent 60%);
+      background: radial-gradient(circle at top left, var(--card-glow, rgba(var(--primary-rgb), 0.05)), transparent 60%);
     }
 
     .mode-card:hover {
@@ -750,7 +773,7 @@
     }
 
     .tag-new {
-      background: rgba(202, 255, 0, 0.1);
+      background: rgba(var(--primary-rgb), 0.1);
       color: var(--acid);
     }
 
@@ -762,7 +785,7 @@
     }
 
     .mode-card-text {
-      --card-glow: rgba(202, 255, 0, 0.06);
+      --card-glow: rgba(var(--primary-rgb), 0.06);
     }
 
     .mode-card-voice {
@@ -837,7 +860,7 @@
     }
 
     .mdc-1 {
-      border-color: rgba(202, 255, 0, 0.15);
+      border-color: rgba(var(--primary-rgb), 0.15);
     }
 
     .mdc-2 {
@@ -881,7 +904,7 @@
     .ring-1 {
       width: clamp(200px, 80vw, 320px);
       height: clamp(200px, 80vw, 320px);
-      border-color: rgba(202, 255, 0, 0.15);
+      border-color: rgba(var(--primary-rgb), 0.15);
       animation-duration: 25s;
     }
 
@@ -922,7 +945,7 @@
       font-size: 36px;
       position: relative;
       z-index: 2;
-      box-shadow: 0 0 60px rgba(202, 255, 0, 0.1);
+      box-shadow: 0 0 60px rgba(var(--primary-rgb), 0.1);
     }
 
     .anon-dot {
@@ -1114,8 +1137,8 @@
       display: none;
       align-items: center;
       gap: 10px;
-      background: rgba(202, 255, 0, 0.08);
-      border: 1px solid rgba(202, 255, 0, 0.2);
+      background: rgba(var(--primary-rgb), 0.08);
+      border: 1px solid rgba(var(--primary-rgb), 0.2);
       padding: 14px 24px;
       border-radius: 100px;
       color: var(--acid);
@@ -1305,7 +1328,7 @@
 
     .profile-icon-btn:hover {
       transform: scale(1.05);
-      filter: drop-shadow(0 0 8px rgba(202, 255, 0, 0.65));
+      filter: drop-shadow(0 0 8px rgba(var(--primary-rgb), 0.65));
     }
 
     .profile-icon-btn:focus-visible {
@@ -1673,8 +1696,8 @@
       background: rgba(10, 10, 10, 0.85) !important;
       backdrop-filter: blur(16px) saturate(180%) !important;
       -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
-      border: 1px solid rgba(202, 255, 0, 0.15) !important;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 80px rgba(202, 255, 0, 0.05) !important;
+      border: 1px solid rgba(var(--primary-rgb), 0.15) !important;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 80px rgba(var(--primary-rgb), 0.05) !important;
       border-radius: 24px !important;
     }
 
@@ -1710,12 +1733,12 @@
       border-radius: 10px;
     }
     .auth-form-content::-webkit-scrollbar-thumb {
-      background: rgba(202, 255, 0, 0.4);
+      background: rgba(var(--primary-rgb), 0.4);
       border-radius: 10px;
       transition: background 0.3s;
     }
     .auth-form-content::-webkit-scrollbar-thumb:hover {
-      background: rgba(202, 255, 0, 0.8);
+      background: rgba(var(--primary-rgb), 0.8);
     }
 
     /* Mobile & Laptop optimization */
@@ -1754,7 +1777,7 @@
       background: var(--acid);
       transform: scaleX(0);
       transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      box-shadow: 0 0 12px rgba(202, 255, 0, 0.6);
+      box-shadow: 0 0 12px rgba(var(--primary-rgb), 0.6);
     }
     
     .auth-tab-btn:hover {
@@ -1763,7 +1786,7 @@
 
     .auth-tab-btn.active {
       color: var(--acid);
-      text-shadow: 0 0 12px rgba(202, 255, 0, 0.3);
+      text-shadow: 0 0 12px rgba(var(--primary-rgb), 0.3);
     }
     
     .auth-tab-btn.active::after {
@@ -1813,13 +1836,13 @@
 
     .auth-input-cyber:focus {
       border-color: var(--acid) !important;
-      box-shadow: 0 0 0 4px rgba(202, 255, 0, 0.1), inset 0 0 10px rgba(202, 255, 0, 0.05) !important;
+      box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.1), inset 0 0 10px rgba(var(--primary-rgb), 0.05) !important;
       background: rgba(25, 25, 25, 0.95) !important;
     }
 
     .auth-submit-btn {
       width: 100%;
-      background: linear-gradient(135deg, #caff00, #a0cc00) !important;
+      background: linear-gradient(135deg, var(--primary-grad-start), var(--primary-grad-end)) !important;
       color: #0d0d0d !important;
       border: none !important;
       padding: 16px 32px !important;
@@ -1829,7 +1852,7 @@
       font-size: 16px !important;
       cursor: pointer !important;
       transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-      box-shadow: 0 4px 15px rgba(202, 255, 0, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.5) !important;
+      box-shadow: var(--shadow-btn) !important;
       position: relative;
       overflow: hidden;
       display: flex;
@@ -1840,13 +1863,13 @@
     
     .auth-submit-btn:hover:not(:disabled) {
       transform: scale(1.02) translateY(-2px) !important;
-      box-shadow: 0 8px 25px rgba(202, 255, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.6) !important;
-      background: linear-gradient(135deg, #d4ff33, #b3e600) !important;
+      box-shadow: var(--shadow-btn-hover) !important;
+      background: linear-gradient(135deg, var(--primary-grad-hover-start), var(--primary-grad-hover-end)) !important;
     }
     
     .auth-submit-btn:active:not(:disabled) {
       transform: scale(0.98) !important;
-      box-shadow: 0 2px 10px rgba(202, 255, 0, 0.3) !important;
+      box-shadow: var(--shadow-btn-active, 0 2px 10px rgba(var(--primary-rgb), 0.3)) !important;
     }
 
     .auth-submit-btn:disabled {
@@ -1854,7 +1877,7 @@
       color: #555 !important;
       box-shadow: none !important;
       cursor: not-allowed !important;
-      border: 1px solid rgba(202, 255, 0, 0.1) !important;
+      border: 1px solid rgba(var(--primary-rgb), 0.1) !important;
     }
 
     .auth-spinner {
@@ -2123,7 +2146,7 @@
     <div class="mood-section">
       <div class="mood-label">What's your vibe right now?</div>
       <div class="moods">
-        <button class="mood-btn" style="--mood-color:#CAFF00" onclick="selectMood(this)">
+        <button class="mood-btn" style="--mood-color:var(--acid)" onclick="selectMood(this)">
           <span class="mood-emoji">🔥</span><span>Hype</span>
         </button>
         <button class="mood-btn active" style="--mood-color:#FF4D6D" onclick="selectMood(this)">
@@ -2653,7 +2676,7 @@
         <p class="verify-text">We've sent a verification link to your email. Please verify your account before accessing VYBE.</p>
         
         <!-- Local Testing Bypass -->
-        <div id="debug-verify-container" style="margin: 20px 0; padding: 16px; background: rgba(202, 255, 0, 0.05); border: 1px dashed rgba(202, 255, 0, 0.3); border-radius: 12px; text-align: center; display: none;">
+        <div id="debug-verify-container" style="margin: 20px 0; padding: 16px; background: rgba(var(--primary-rgb), 0.05); border: 1px dashed rgba(var(--primary-rgb), 0.3); border-radius: 12px; text-align: center; display: none;">
           <span style="font-size: 11px; color: var(--muted); display: block; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Local Testing Bypass</span>
           <a id="debug-verify-link" href="#" target="_blank" style="color: var(--acid); font-size: 14px; font-weight: 800; text-decoration: none; border: 1px solid var(--acid); padding: 8px 16px; border-radius: 6px; display: inline-block; transition: all 0.2s;" onmouseover="this.style.background='var(--acid)'; this.style.color='var(--black)'" onmouseout="this.style.background='none'; this.style.color='var(--acid)'">Verify Account Now →</a>
         </div>
@@ -2668,9 +2691,9 @@
 
   <!-- PROFILE SETUP OVERLAY -->
   <div class="vhomie-popup-overlay" id="profile-setup-overlay" style="z-index: 20000; background: var(--black); backdrop-filter: blur(12px); pointer-events: auto;">
-    <div class="vhomie-popup setup-card-box" style="max-width: 500px; width: 90vw; text-align: left; padding: 40px; box-shadow: 0 0 50px rgba(202, 255, 0, 0.15); position: relative;">
+    <div class="vhomie-popup setup-card-box" style="max-width: 500px; width: 90vw; text-align: left; padding: 40px; box-shadow: 0 0 50px rgba(var(--primary-rgb), 0.15); position: relative;">
       <button type="button" id="setup-close-btn" style="position: absolute; top: 16px; right: 20px; background: none; border: none; color: var(--muted); font-size: 28px; cursor: pointer; display: none; padding: 5px; line-height: 1; transition: color 0.2s;" onmouseover="this.style.color='var(--coral)'" onmouseout="this.style.color='var(--muted)'">&times;</button>
-      <h2 style="font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: var(--white); margin-bottom: 8px; text-shadow: 0 0 10px rgba(202,255,0,0.15);">Set Up Profile</h2>
+      <h2 style="font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: var(--white); margin-bottom: 8px; text-shadow: 0 0 10px rgba(var(--primary-rgb),0.15);">Set Up Profile</h2>
       <p style="font-size: 14px; color: var(--muted); margin-bottom: 24px;">Personalize your VYBE profile to get matched with the right people.</p>
       
       <!-- Progress Bar -->
@@ -2742,7 +2765,7 @@
         </div>
 
         <!-- AI Assistant Toggle Section -->
-        <div style="background: rgba(202, 255, 0, 0.03); border: 1px dashed rgba(202, 255, 0, 0.15); border-radius: 16px; padding: 20px; margin-top: 24px; margin-bottom: 24px;">
+        <div style="background: rgba(var(--primary-rgb), 0.03); border: 1px dashed rgba(var(--primary-rgb), 0.15); border-radius: 16px; padding: 20px; margin-top: 24px; margin-bottom: 24px;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
             <h4 style="font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 800; color: var(--acid);">✨ AI VYBE Assistant</h4>
             <label class="toggle">
