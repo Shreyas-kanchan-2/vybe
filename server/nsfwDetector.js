@@ -1,18 +1,9 @@
-// nsfwDetector.js — Pure JS lightweight skin-tone analyzer for NSFW detection
-let JimpInstance = null;
-let intToRGBAInstance = null;
-
-function loadJimp() {
-  if (!JimpInstance) {
-    const jimp = require('jimp');
-    JimpInstance = jimp.Jimp;
-    intToRGBAInstance = jimp.intToRGBA;
-  }
-  return { Jimp: JimpInstance, intToRGBA: intToRGBAInstance };
-}
+// nsfwDetector.js — Lightweight skin-tone analyzer for NSFW detection (Sharp-based)
+// Uses Sharp for non-blocking, multi-threaded image processing instead of Jimp.
+const sharp = require('sharp');
 
 /**
- * Checks if a pixel matches skin-tone ranges in RGB/YCbCr-approx color space.
+ * Checks if a pixel matches skin-tone ranges in RGB color space.
  * This is a standard CV heuristic for detecting large areas of skin.
  */
 function isSkinPixel(r, g, b) {
@@ -30,6 +21,7 @@ function isSkinPixel(r, g, b) {
 
 /**
  * Analyze an image and return an NSFW classification score based on skin-tone density.
+ * Uses Sharp for async, non-blocking image processing.
  * @param {string} imagePath - Path to the image file to analyze
  * @returns {Promise<{nsfw: boolean, score: number}>} Analysis results
  */
@@ -39,31 +31,24 @@ async function analyzeImage(imagePath) {
       return { nsfw: false, score: 0 };
     }
 
-    const { Jimp, intToRGBA } = loadJimp();
+    // Resize to 80x80 and extract raw RGB pixel buffer — processed in native thread pool
+    const { data, info } = await sharp(imagePath)
+      .resize(80, 80, { fit: 'cover' })
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
 
-    // Load the image using Jimp
-    const image = await Jimp.read(imagePath);
-    
-    // Resize the image to 80x80 to speed up analysis and reduce memory footprint.
-    // This gives us 6400 pixels to analyze, which is plenty for a skin-tone density test.
-    image.resize({ w: 80, h: 80 });
-
+    const totalPixels = info.width * info.height;
     let skinPixels = 0;
-    const width = image.width;
-    const height = image.height;
-    const totalPixels = width * height;
 
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const hex = image.getPixelColor(x, y);
-        const rgba = intToRGBA(hex);
-        
-        // Skip fully transparent pixels
-        if (rgba.a < 50) continue;
+    // Iterate raw RGB buffer (3 bytes per pixel)
+    for (let i = 0; i < data.length; i += 3) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
 
-        if (isSkinPixel(rgba.r, rgba.g, rgba.b)) {
-          skinPixels++;
-        }
+      if (isSkinPixel(r, g, b)) {
+        skinPixels++;
       }
     }
 

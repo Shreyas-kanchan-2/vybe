@@ -199,14 +199,18 @@ async function handleBotMessage(socket, room, userMessage, fullMessageData) {
 
   // Check limits
   if (room.rateLimit.messagesInLastMinute.length >= MAX_MESSAGES_PER_MINUTE) {
-    console.log(`[Bot RateLimit] Blocked message from ${socket.id} due to message flooding`);
+    console.log(`[Bot RateLimit] Blocked message from ${socket.id} due to message flooding (${room.rateLimit.messagesInLastMinute.length} msgs/min)`);
     return;
   }
   if (room.rateLimit.requestCount >= MAX_REQUESTS_PER_IP) {
-    console.log(`[Bot RateLimit] Max request count of ${MAX_REQUESTS_PER_IP} reached. Disconnecting.`);
+    console.log(`[Bot RateLimit] Max request count of ${MAX_REQUESTS_PER_IP} reached for ${socket.id}. Disconnecting.`);
     disconnectBotRoom(socket, room.roomId);
     return;
   }
+
+  // Track rate limit counters (critical bug fix — these were missing)
+  room.rateLimit.messagesInLastMinute.push(now);
+  room.rateLimit.requestCount++;
 
   // 3. Message Queue: Abort any pending OpenAI requests to save costs on double-texting
   if (room.currentAbortController) {

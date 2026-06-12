@@ -1,11 +1,13 @@
 // socket.js — All Socket.io events (VYBE)
 // Includes: matchmaking, chat, WebRTC, reactions + new social layer (friend requests, VHOMIES)
 
-const { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms, userRoomMap } = require('./matchmaking');
+const { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms, userRoomMap, startGracePeriod, tryRestoreSession, GRACE_PERIOD_MS } = require('./matchmaking');
 const { isBanned, checkMessage, reportUser } = require('./moderation');
 const { registerUsername, regenerateUsername, releaseUsername, getUsername, socketToUsername, isUsernameUnique, assignUsername } = require('./username');
 const { setRecipient } = require('./mediaStore');
 const socialController = require('./controllers/socialController');
+const jwt = require('jsonwebtoken');
+const { getJwtAccessSecret } = require('./routes/auth');
 
 // In-memory mappings for presence/routing since sockets disconnect frequently
 const connectedUsers = new Map(); // socket.id -> userId
@@ -28,6 +30,35 @@ module.exports = function setupSockets(io) {
     const userId = userIdVal || connectedUsers.get(socketId) || 'none';
     console.log(`${tag} socket.id: ${socketId} | username: ${username} | userId: ${userId} | timestamp: ${new Date().toISOString()}`);
   }
+
+  // ─── ROOM MEMBERSHIP VERIFICATION ─────────────────────────────────
+  function isInRoom(socketId, roomId) {
+    if (!roomId) return false;
+    const room = activeRooms[roomId];
+    if (!room) return false;
+    return room.users.includes(socketId);
+  }
+
+  // ─── SOCKET.IO JWT AUTH MIDDLEWARE ─────────────────────────────────
+  io.use((socket, next) => {
+    const token = socket.handshake.auth?.token;
+    // Allow guest connections (no token) — they get limited capabilities
+    if (!token) {
+      socket.isGuest = true;
+      socket.userId = null;
+      return next();
+    }
+    try {
+      const decoded = jwt.verify(token, getJwtAccessSecret());
+      socket.isGuest = false;
+      socket.userId = decoded.userId;
+      socket.userEmail = decoded.email;
+      next();
+    } catch (err) {
+      console.error(`[Socket Auth] JWT verification failed for ${socket.id}:`, err.message);
+      next(new Error('Authentication failed: Invalid or expired token'));
+    }
+  });
 
   function _cleanupSocket(socketId) {
     const timer = matchmakingTimers.get(socketId);
@@ -119,8 +150,28 @@ module.exports = function setupSockets(io) {
     // ─── SOCIAL LAYER: USER REGISTRATION ─────────────────────────
     // Called right after socket connects, with the persistent userId from localStorage
 
-    socket.on('register_user', async ({ userId, username, moodPref } = {}) => {
+    socket.on('register_user', async ({ userId: clientUserId, username, moodPref } = {}) => {
+      // Use JWT-verified userId if available; fall back to client-supplied for guests
+      const userId = socket.userId || clientUserId;
       if (!userId) return;
+
+      // If authenticated via JWT, reject mismatched userId to prevent impersonation
+      if (socket.userId && clientUserId && socket.userId !== clientUserId) {
+        console.warn(`[Socket Auth] Impersonation attempt blocked: socket ${socket.id} JWT userId=${socket.userId} tried to register as ${clientUserId}`);
+        socket.emit('auth_error', { message: 'User ID mismatch. Please re-authenticate.' });
+        return;
+      }
+
+      // If NOT authenticated (guest), prevent registering with a userId of a registered account
+      if (!socket.userId && clientUserId) {
+        const User = require('./models/User');
+        const userRec = await User.findOne({ userId: clientUserId });
+        if (userRec && userRec.passwordHash) {
+          console.warn(`[Socket Auth] Guest impersonation attempt blocked: socket ${socket.id} tried to register as registered user ${clientUserId}`);
+          socket.emit('auth_error', { message: 'Authentication required for this account.' });
+          return;
+        }
+      }
 
       let staleSocketId = null;
       for (const [sId, uId] of connectedUsers.entries()) {
@@ -134,6 +185,39 @@ module.exports = function setupSockets(io) {
         logDebug('[STALE CLEANUP]', { staleSocketId, userId, username: staleUsername, reason: 'user_reconnect' });
         _cleanupSocket(staleSocketId);
         io.sockets.sockets.get(staleSocketId)?.disconnect(true);
+      }
+
+      // Attempt session restoration from grace period
+      const restored = tryRestoreSession(userId);
+      if (restored) {
+        const { roomId, partnerId, mood, mode } = restored;
+        // Update the room's user list to use new socket ID
+        const restoredRoom = activeRooms[roomId];
+        if (restoredRoom) {
+          const idx = restoredRoom.users.indexOf(restored.socketId);
+          if (idx !== -1) restoredRoom.users[idx] = socket.id;
+          else restoredRoom.users.push(socket.id);
+          
+          // Re-register in room maps
+          userRoomMap[socket.id] = roomId;
+          socket.join(roomId);
+          
+          const partnerUsername = getUsername(partnerId) || 'unknown';
+          socket.emit('session_restored', {
+            roomId,
+            mood,
+            mode,
+            partnerUsername,
+            partnerId: connectedUsers.get(partnerId) || null
+          });
+          
+          // Notify partner that user reconnected
+          if (partnerId && !partnerId.startsWith('bot_')) {
+            io.to(partnerId).emit('partner_reconnected');
+          }
+          
+          console.log(`🔄 Session restored for ${userId} in room ${roomId}`);
+        }
       }
 
       socket.userId = userId;
@@ -390,6 +474,10 @@ module.exports = function setupSockets(io) {
     socket.on('send_message', async ({ roomId, message, anonymous, id, replyTo, media }) => {
       if ((!message || message.trim().length === 0) && !media) return;
       if (message && message.length > 500) return;
+      if (!isInRoom(socket.id, roomId)) {
+        console.warn(`[Room Auth] Rejected send_message from ${socket.id} for room ${roomId} — not a member`);
+        return;
+      }
 
       let processedMessage = message ? message.trim() : '';
 
@@ -433,34 +521,41 @@ module.exports = function setupSockets(io) {
     });
 
     socket.on('media_opened', ({ roomId, mediaId }) => {
+      if (!isInRoom(socket.id, roomId)) return;
       socket.to(roomId).emit('media_opened', { mediaId });
     });
 
     socket.on('media_screenshot', ({ roomId, mediaId }) => {
+      if (!isInRoom(socket.id, roomId)) return;
       socket.to(roomId).emit('media_screenshot', { mediaId });
     });
 
     socket.on('typing', ({ roomId, isTyping }) => {
+      if (!isInRoom(socket.id, roomId)) return;
       socket.to(roomId).emit('partner_typing', { isTyping });
     });
 
     // ─── WEBRTC SIGNALING ────────────────────────────────────────
 
     socket.on('webrtc_offer', ({ roomId, offer }) => {
+      if (!isInRoom(socket.id, roomId)) return;
       socket.to(roomId).emit('webrtc_offer', { offer, senderId: socket.id });
     });
 
     socket.on('webrtc_answer', ({ roomId, answer }) => {
+      if (!isInRoom(socket.id, roomId)) return;
       socket.to(roomId).emit('webrtc_answer', { answer, senderId: socket.id });
     });
 
     socket.on('webrtc_ice', ({ roomId, candidate }) => {
+      if (!isInRoom(socket.id, roomId)) return;
       socket.to(roomId).emit('webrtc_ice', { candidate, senderId: socket.id });
     });
 
     // ─── REACTIONS ───────────────────────────────────────────────
 
     socket.on('send_reaction', ({ roomId, messageId, emoji }) => {
+      if (!isInRoom(socket.id, roomId)) return;
       socket.to(roomId).emit('receive_reaction', { messageId, emoji, senderId: socket.id });
     });
 
@@ -753,8 +848,43 @@ module.exports = function setupSockets(io) {
       logDebug('[SOCKET DISCONNECT]', { socketId: socket.id, userId, username });
 
       const offlineUserId = connectedUsers.get(socket.id);
+
+      // Grace period: If user is in an active non-bot room, preserve it temporarily
+      const roomInfo = getUserRoom(socket.id);
+      if (roomInfo && roomInfo.room && !roomInfo.room.isBotRoom) {
+        const { roomId, room } = roomInfo;
+        const partnerId = room.users.find(id => id !== socket.id);
+
+        startGracePeriod(socket.id, roomId, partnerId, {
+          userId: offlineUserId,
+          username,
+          mood: room.mood,
+          mode: room.mode
+        });
+
+        // Notify partner that user is temporarily disconnected (not permanently gone)
+        if (partnerId && !partnerId.startsWith('bot_')) {
+          io.to(partnerId).emit('partner_temporarily_disconnected', {
+            gracePeriodMs: GRACE_PERIOD_MS
+          });
+        }
+
+        // Remove from queue but DON'T destroy the room yet
+        const timer = matchmakingTimers.get(socket.id);
+        if (timer) {
+          clearTimeout(timer);
+          matchmakingTimers.delete(socket.id);
+        }
+        removeFromQueue(socket.id);
+        releaseUsername(socket.id);
+        connectedUsers.delete(socket.id);
+      } else {
+        // No active room or bot room — clean up immediately
+        _cleanupSocket(socket.id);
+      }
+
+      // Handle social presence (VHOMIE online/offline notifications)
       if (offlineUserId) {
-        // Wait a small bit and check if they have any other active sockets
         setTimeout(async () => {
           const hasOtherSockets = Array.from(connectedUsers.values()).includes(offlineUserId);
           if (!hasOtherSockets) {
@@ -772,7 +902,6 @@ module.exports = function setupSockets(io) {
         }, 3000);
       }
 
-      _cleanupSocket(socket.id);
       console.log(`❌ User disconnected cleanup finished: ${socket.id}`);
     });
 

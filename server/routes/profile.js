@@ -131,20 +131,16 @@ router.post('/upload-avatar', authenticateToken, upload.single('avatar'), async 
 
     // Image processing: Crop to square, compress, and resize to 250x250
     try {
-      const { Jimp } = require('jimp');
-      const image = await Jimp.read(req.file.path);
-      const w = image.width;
-      const h = image.height;
-      const size = Math.min(w, h);
-      const x = Math.floor((w - size) / 2);
-      const y = Math.floor((h - size) / 2);
-      
-      image.crop({ x, y, w: size, h: size });
-      image.resize({ w: 250, h: 250 });
-      
-      await image.write(req.file.path);
-    } catch (jimpErr) {
-      console.error('Image processing failed:', jimpErr);
+      const sharp = require('sharp');
+      const tempPath = req.file.path + '.tmp';
+      await sharp(req.file.path)
+        .resize(250, 250, { fit: 'cover', position: 'centre' })
+        .toFile(tempPath);
+      // Replace original with processed file
+      fs.unlinkSync(req.file.path);
+      fs.renameSync(tempPath, req.file.path);
+    } catch (sharpErr) {
+      console.error('Image processing failed:', sharpErr);
       try { fs.unlinkSync(req.file.path); } catch (e) {}
       return res.status(400).json({ error: 'invalid_image', message: 'Failed to process and crop the uploaded image.' });
     }

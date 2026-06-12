@@ -11,6 +11,10 @@ const activeRooms = {};
 // User-to-room map: { socketId -> roomId }
 const userRoomMap = {};
 
+// Grace period storage: { key -> { roomId, partnerId, timeout, mood, mode, username, userId, timestamp } }
+const disconnectGrace = {};
+const GRACE_PERIOD_MS = 15000; // 15 seconds
+
 /**
  * Add a user to the matchmaking queue.
  * Returns a match { roomId, partnerId } if found, or null if waiting.
@@ -102,5 +106,57 @@ function getStats() {
   };
 }
 
-module.exports = { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms, userRoomMap };
+module.exports = { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms, userRoomMap, startGracePeriod, tryRestoreSession, GRACE_PERIOD_MS };
 
+/**
+ * Store a disconnecting user's room state for potential reconnection.
+ */
+function startGracePeriod(socketId, roomId, partnerId, metadata = {}) {
+  const key = metadata.userId || socketId;
+  // Clear any existing grace period for this key
+  if (disconnectGrace[key]) {
+    clearTimeout(disconnectGrace[key].timeout);
+  }
+  disconnectGrace[key] = {
+    roomId,
+    partnerId,
+    socketId,
+    ...metadata,
+    timestamp: Date.now()
+  };
+
+  const timeout = setTimeout(() => {
+    delete disconnectGrace[key];
+    console.log(`[Grace Period] Expired for ${key}. Room ${roomId} permanently destroyed.`);
+    // Clean up the room if it still exists
+    if (activeRooms[roomId]) {
+      const room = activeRooms[roomId];
+      const otherUser = room.users.find(id => id !== socketId);
+      delete activeRooms[roomId];
+      delete userRoomMap[socketId];
+      if (otherUser) delete userRoomMap[otherUser];
+    }
+  }, GRACE_PERIOD_MS);
+
+  disconnectGrace[key].timeout = timeout;
+  console.log(`[Grace Period] Started for ${key}. Room ${roomId} preserved for ${GRACE_PERIOD_MS / 1000}s.`);
+}
+
+/**
+ * Attempt to restore a reconnecting user to their previous room.
+ * Returns restoration data or null if no grace period is active.
+ */
+function tryRestoreSession(userId) {
+  if (!userId) return null;
+  const grace = disconnectGrace[userId];
+  if (!grace) return null;
+
+  clearTimeout(grace.timeout);
+  delete disconnectGrace[userId];
+
+  // Verify the room still exists
+  if (!activeRooms[grace.roomId]) return null;
+
+  console.log(`[Grace Period] Restored session for ${userId}. Room ${grace.roomId}.`);
+  return grace;
+}

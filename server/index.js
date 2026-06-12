@@ -9,6 +9,17 @@ process.on('unhandledRejection', (reason, promise) => {
 });
 
 require('dotenv').config();
+
+// ─── BOOT-TIME ENVIRONMENT VALIDATION ─────────────────────────────
+const REQUIRED_ENV_PROD = ['MONGO_URI', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'ADMIN_USER', 'ADMIN_PASS'];
+if (process.env.NODE_ENV === 'production') {
+  const missing = REQUIRED_ENV_PROD.filter(key => !process.env[key]);
+  if (missing.length > 0) {
+    console.error(`\ud83d\udea8 FATAL: Missing required environment variables in production: ${missing.join(', ')}`);
+    process.exit(1);
+  }
+}
+
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -21,15 +32,23 @@ const mongoose = require('mongoose');
 const Waitlist = require('./models/Waitlist');
 
 let dbError = null;
-// Connect to MongoDB
-mongoose.connect(process.env.MONGO_URI)
+// Connect to MongoDB with production-safe settings
+mongoose.set('bufferCommands', false); // Fail fast instead of queuing queries when disconnected
+mongoose.connect(process.env.MONGO_URI, {
+  serverSelectionTimeoutMS: 5000,
+  socketTimeoutMS: 30000,
+})
   .then(() => {
-    console.log('📦 Connected to MongoDB');
+    console.log('\ud83d\udce6 Connected to MongoDB');
     dbError = null;
   })
   .catch(err => {
     console.error('MongoDB connection error:', err);
     dbError = err.message || err.toString();
+    if (process.env.NODE_ENV === 'production') {
+      console.error('\ud83d\udea8 FATAL: Cannot connect to MongoDB in production. Exiting.');
+      process.exit(1);
+    }
   });
 
 const app = express();
@@ -97,7 +116,7 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
 }));
 
 // ─── API ROUTES ──────────────────────────────────────────────────
-const { router: authRouter } = require('./routes/auth');
+const { router: authRouter, authenticateToken } = require('./routes/auth');
 app.use('/api/auth', authRouter);
 
 const profileRouter = require('./routes/profile');
@@ -112,9 +131,13 @@ app.get('/', (req, res) => {
 
 // Health check
 app.get('/api/health', (req, res) => {
-  const dbStatus = ['disconnected', 'connected', 'connecting', 'disconnecting'][mongoose.connection.readyState];
-  res.json({ 
-    status: 'ok', 
+  const readyState = mongoose.connection.readyState;
+  const dbStatus = ['disconnected', 'connected', 'connecting', 'disconnecting'][readyState];
+  const isHealthy = readyState === 1; // 1 = connected
+  
+  const statusCode = isHealthy ? 200 : 503;
+  res.status(statusCode).json({ 
+    status: isHealthy ? 'ok' : 'degraded', 
     database: dbStatus,
     uptime: process.uptime(), 
     timestamp: Date.now() 
@@ -220,17 +243,38 @@ const upload = multer({
   }
 });
 
+// Per-IP upload rate limiting
+const uploadRateLimits = new Map();
+const UPLOAD_RATE_WINDOW = 60 * 1000; // 1 minute
+const UPLOAD_RATE_MAX = 10; // max 10 uploads per minute per IP
+
+function checkUploadRateLimit(ip) {
+  const now = Date.now();
+  if (!uploadRateLimits.has(ip)) {
+    uploadRateLimits.set(ip, []);
+  }
+  const timestamps = uploadRateLimits.get(ip).filter(t => now - t < UPLOAD_RATE_WINDOW);
+  timestamps.push(now);
+  uploadRateLimits.set(ip, timestamps);
+  return timestamps.length <= UPLOAD_RATE_MAX;
+}
+
 // 1. Upload Media endpoint
 app.post('/api/media/upload', upload.fields([
   { name: 'media', maxCount: 1 },
   { name: 'thumbnail', maxCount: 1 }
 ]), async (req, res, next) => {
   try {
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    
+    if (!checkUploadRateLimit(ip)) {
+      return res.status(429).json({ error: 'Upload rate limit exceeded. Try again later.' });
+    }
+    
     if (!req.files || !req.files['media']) {
       return res.status(400).json({ error: 'No media file uploaded.' });
     }
 
-    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     if (isBanned(ip)) {
       return res.status(403).json({ error: 'Banned users cannot upload media.' });
     }
@@ -443,13 +487,10 @@ let ADMIN_PASS = process.env.ADMIN_PASS;
 
 if (!ADMIN_USER || !ADMIN_PASS) {
   if (process.env.NODE_ENV === 'production') {
-    console.warn('⚠️ WARNING: ADMIN_USER and ADMIN_PASS are not configured in environment variables. Generating secure random credentials to prevent unauthorized access.');
-    const crypto = require('crypto');
-    ADMIN_USER = crypto.randomBytes(8).toString('hex');
-    ADMIN_PASS = crypto.randomBytes(16).toString('hex');
-    // We intentionally do not log the generated credentials to console in production for security.
+    console.error('\ud83d\udea8 FATAL: ADMIN_USER and ADMIN_PASS must be configured in production. Server refusing to start with default credentials.');
+    process.exit(1);
   } else {
-    console.warn('⚠️ WARNING: ADMIN_USER and ADMIN_PASS are missing. Falling back to development defaults.');
+    console.warn('\u26a0\ufe0f WARNING: ADMIN_USER and ADMIN_PASS are missing. Falling back to development defaults.');
     ADMIN_USER = 'admin';
     ADMIN_PASS = 'vybe2026';
   }
@@ -528,8 +569,8 @@ app.get('/admin', (req, res) => {
 
 // ─── SOCIAL REST API ─────────────────────────────────────────────
 
-// Get user profile
-app.get('/api/social/user/:userId', async (req, res) => {
+// Get user profile (authenticated)
+app.get('/api/social/user/:userId', authenticateToken, async (req, res) => {
   try {
     const user = await socialController.getUserProfile(req.params.userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
@@ -539,9 +580,12 @@ app.get('/api/social/user/:userId', async (req, res) => {
   }
 });
 
-// Update user profile
-app.put('/api/social/user/:userId', async (req, res) => {
+// Update user profile (authenticated + ownership check)
+app.put('/api/social/user/:userId', authenticateToken, async (req, res) => {
   try {
+    if (req.user.userId !== req.params.userId) {
+      return res.status(403).json({ error: 'forbidden', message: 'Cannot modify another user\'s profile.' });
+    }
     const updated = await socialController.updateUserProfile(req.params.userId, req.body);
     res.json(updated);
   } catch (err) {
@@ -549,9 +593,12 @@ app.put('/api/social/user/:userId', async (req, res) => {
   }
 });
 
-// Get VHOMIES list
-app.get('/api/social/user/:userId/vhomies', async (req, res) => {
+// Get VHOMIES list (authenticated + ownership check)
+app.get('/api/social/user/:userId/vhomies', authenticateToken, async (req, res) => {
   try {
+    if (req.user.userId !== req.params.userId) {
+      return res.status(403).json({ error: 'forbidden', message: 'Cannot access another user\'s data.' });
+    }
     const vhomies = await socialController.getVhomies(req.params.userId);
     res.json({ vhomies });
   } catch (err) {
@@ -559,9 +606,12 @@ app.get('/api/social/user/:userId/vhomies', async (req, res) => {
   }
 });
 
-// Get pending friend requests (inbox)
-app.get('/api/social/user/:userId/requests', async (req, res) => {
+// Get pending friend requests (authenticated + ownership check)
+app.get('/api/social/user/:userId/requests', authenticateToken, async (req, res) => {
   try {
+    if (req.user.userId !== req.params.userId) {
+      return res.status(403).json({ error: 'forbidden', message: 'Cannot access another user\'s data.' });
+    }
     const requests = await socialController.getPendingRequests(req.params.userId);
     res.json({ requests });
   } catch (err) {
@@ -569,9 +619,12 @@ app.get('/api/social/user/:userId/requests', async (req, res) => {
   }
 });
 
-// Get notifications
-app.get('/api/social/user/:userId/notifications', async (req, res) => {
+// Get notifications (authenticated + ownership check)
+app.get('/api/social/user/:userId/notifications', authenticateToken, async (req, res) => {
   try {
+    if (req.user.userId !== req.params.userId) {
+      return res.status(403).json({ error: 'forbidden', message: 'Cannot access another user\'s data.' });
+    }
     const notifications = await socialController.getNotifications(req.params.userId);
     const unreadCount = await socialController.getUnreadNotificationCount(req.params.userId);
     res.json({ notifications, unreadCount });
@@ -580,11 +633,13 @@ app.get('/api/social/user/:userId/notifications', async (req, res) => {
   }
 });
 
-// Get VHOMIE chat history
-app.get('/api/social/chat/:chatId/messages', async (req, res) => {
-  // Extract userIds from chatId e.g. "user1_user2"
+// Get VHOMIE chat history (authenticated + participant check)
+app.get('/api/social/chat/:chatId/messages', authenticateToken, async (req, res) => {
   const users = req.params.chatId.split('_');
   if (users.length !== 2) return res.status(400).json({ error: 'Invalid chat ID' });
+  if (!users.includes(req.user.userId)) {
+    return res.status(403).json({ error: 'forbidden', message: 'Cannot access this chat.' });
+  }
   try {
     const messages = await socialController.getChatHistory(users[0], users[1]);
     res.json({ messages });
