@@ -20,6 +20,8 @@ let typingTimer = null;
 // ─── USERNAME — attach socket reference on connect ────────────────────────────
 socket.on('connect', () => {
   VybeUsername.attachSocket(socket, currentMood);
+  // Re-register username immediately on connect/reconnect
+  VybeUsername.requestUsername(currentMood);
 });
 
 socket.on('username_assigned', ({ username }) => {
@@ -59,19 +61,21 @@ document.getElementById('anon-toggle').addEventListener('change', (e) => {
   isAnonymous = e.target.checked;
 });
 
-document.getElementById('start-btn').addEventListener('click', () => {
+document.getElementById('start-btn').addEventListener('click', async () => {
   const activeMood = document.querySelector('.mood-pill.active').dataset.mood;
   const activeMode = document.querySelector('.mode-pill.active').dataset.mode;
   isAnonymous = document.getElementById('anon-toggle').checked;
   currentMood = activeMood;
   currentMode = activeMode;
 
-  VybeUsername.requestUsername(currentMood);
-
   document.getElementById('search-emoji').textContent = moodEmojis[currentMood] || '🔥';
   document.getElementById('search-mood').textContent = currentMood;
 
   showScreen('searching-screen');
+
+  // Ensure username registration completes before emitting find_match
+  await VybeUsername.requestUsername(currentMood);
+
   socket.emit('find_match', { mood: currentMood, mode: currentMode, anonymous: isAnonymous });
 });
 
@@ -94,6 +98,12 @@ socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonym
   currentRoom = roomId;
   currentMode = mode;
   VybeSocial.setPartnerUserId(partnerUserId);
+
+  const myUserId = (window.VybeSocial && typeof window.VybeSocial.getUserId === 'function')
+    ? window.VybeSocial.getUserId()
+    : 'none';
+  const socketId = socket ? socket.id : 'unknown';
+  console.log(`[USERNAME RECEIVED] socket.id: ${socketId} | username: ${partnerUsername} (partner) | userId: ${partnerUserId || 'none'} | timestamp: ${new Date().toISOString()}`);
 
   // Hide inline searching overlay if it was showing (rematch flow)
   hideInlineSearching();
@@ -360,12 +370,12 @@ function hideInlineSearching() {
  * new find_match using the same mood/mode/anonymous settings.
  * Called when the user presses Next OR when the partner skips/disconnects.
  */
-function startRematch() {
+async function startRematch() {
   // Stay on chat-screen — just show the searching overlay
   showScreen('chat-screen');
   showInlineSearching();
   // Re-use the current mood/mode — they haven't changed
-  VybeUsername.requestUsername(currentMood);
+  await VybeUsername.requestUsername(currentMood);
   socket.emit('find_match', { mood: currentMood, mode: currentMode, anonymous: isAnonymous });
 }
 

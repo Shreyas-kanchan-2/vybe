@@ -286,6 +286,10 @@ const VybeSocial = (() => {
   // ─── SOCKET EVENTS ────────────────────────────────────────────────────────
 
   function _bindSocketEvents() {
+    _socket.on('connect', () => {
+      _registerWithServer();
+    });
+
     _socket.on('user_registered', ({ userId, username, unreadCount }) => {
       if (username && !_isLoggedIn) {
         _username = username;

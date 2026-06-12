@@ -6,6 +6,9 @@ const STORAGE_KEY = 'vybe_username';
 let _currentUsername = null;
 let _socket          = null;
 let _currentMood     = null;
+let _isRegistered    = false;
+let _registrationPromise = null;
+let _registrationResolve = null;
 
 // ─── PUBLIC API ──────────────────────────────────────────────────────────────
 
@@ -26,16 +29,25 @@ function attachSocket(socket, mood = null) {
  * Call this when the user clicks "Start Chatting" — not on page load.
  * Sends the stored username from localStorage if one exists.
  * @param {string|null} mood — mood at the time of starting
+ * @returns {Promise<string>} resolves with the assigned username
  */
 function requestUsername(mood = null) {
-  if (!_socket) return;
+  if (!_socket) return Promise.resolve(null);
   _currentMood = mood || _currentMood;
+  _isRegistered = false;
 
   const stored = localStorage.getItem(STORAGE_KEY) || null;
+
+  _registrationPromise = new Promise((resolve) => {
+    _registrationResolve = resolve;
+  });
+
   _socket.emit('register_username', {
     storedUsername: stored,
     mood: _currentMood
   });
+
+  return _registrationPromise;
 }
 
 /**
@@ -54,6 +66,19 @@ function setMood(mood) {
 function onUsernameAssigned(username) {
   _currentUsername = username;
   localStorage.setItem(STORAGE_KEY, username);
+  _isRegistered = true;
+
+  const userId = (window.VybeSocial && typeof window.VybeSocial.getUserId === 'function')
+    ? window.VybeSocial.getUserId()
+    : 'none';
+  const socketId = _socket ? _socket.id : 'unknown';
+  console.log(`[USERNAME RECEIVED] socket.id: ${socketId} | username: ${username} | userId: ${userId} | timestamp: ${new Date().toISOString()}`);
+
+  if (_registrationResolve) {
+    _registrationResolve(username);
+    _registrationResolve = null;
+    _registrationPromise = null;
+  }
 }
 
 /**

@@ -3,7 +3,7 @@
 
 const { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms, userRoomMap } = require('./matchmaking');
 const { isBanned, checkMessage, reportUser } = require('./moderation');
-const { registerUsername, regenerateUsername, releaseUsername, getUsername, socketToUsername } = require('./username');
+const { registerUsername, regenerateUsername, releaseUsername, getUsername, socketToUsername, isUsernameUnique, assignUsername } = require('./username');
 const { setRecipient } = require('./mediaStore');
 const socialController = require('./controllers/socialController');
 
@@ -21,6 +21,12 @@ module.exports = function setupSockets(io) {
       .map(([k, v]) => `${k}: ${v}`)
       .join(', ');
     console.log(`${tag} ${infoStr}`);
+  }
+
+  function logAudit(tag, socketId, usernameVal = null, userIdVal = null) {
+    const username = usernameVal || getUsername(socketId) || 'unknown';
+    const userId = userIdVal || connectedUsers.get(socketId) || 'none';
+    console.log(`${tag} socket.id: ${socketId} | username: ${username} | userId: ${userId} | timestamp: ${new Date().toISOString()}`);
   }
 
   function _cleanupSocket(socketId) {
@@ -89,8 +95,17 @@ module.exports = function setupSockets(io) {
         }
       }
 
+      const isRestored = storedUsername && isUsernameUnique(storedUsername);
       const name = registerUsername(socket.id, storedUsername, mood);
+
+      if (isRestored) {
+        logAudit('[USERNAME RESTORE]', socket.id, name);
+      } else {
+        logAudit('[USERNAME REGISTER]', socket.id, name);
+      }
+
       socket.emit('username_assigned', { username: name });
+      logAudit('[USERNAME SENT]', socket.id, name);
       console.log(`🏷️  Username assigned: ${name} → ${socket.id}`);
       logDebug('[SOCKET CONNECT]', { socketId: socket.id, username: name, mood: mood || 'none' });
     });
@@ -132,6 +147,11 @@ module.exports = function setupSockets(io) {
         console.log(`👤 Social user registered: ${user.username} (${userId}) → ${socket.id}`);
         logDebug('[SOCKET CONNECT]', { socketId: socket.id, userId, username: user.username });
 
+        // Synchronize in-memory username registry
+        const registeredName = registerUsername(socket.id, user.username, moodPref);
+        logAudit('[USERNAME RESTORE]', socket.id, registeredName, userId);
+        logAudit('[USERNAME SENT]', socket.id, registeredName, userId);
+
         // Notify all online VHOMIES that this user came online
         const vhomies = await socialController.getVhomies(userId);
         for (const vh of vhomies) {
@@ -163,6 +183,17 @@ module.exports = function setupSockets(io) {
         socket.emit('waiting', { mood, mode });
         return;
       }
+
+      // Ensure username is registered to prevent "unknown"
+      let myUsername = getUsername(socket.id);
+      if (!myUsername) {
+        myUsername = assignUsername(socket.id, mood);
+        logAudit('[USERNAME REGISTER]', socket.id, myUsername);
+        socket.emit('username_assigned', { username: myUsername });
+        logAudit('[USERNAME SENT]', socket.id, myUsername);
+      }
+
+      logAudit('[MATCH REQUEST]', socket.id, myUsername);
 
       // ROOM GUARD: Check if socket is in an active room before joining queue or matching
       const existingRoomInfo = getUserRoom(socket.id);
@@ -206,21 +237,25 @@ module.exports = function setupSockets(io) {
         }
 
         // Resolve both usernames to include in match_found
-        const myUsername      = getUsername(socket.id) || 'unknown';
+        const myUsernameResolved = getUsername(socket.id) || myUsername || 'unknown';
         const partnerUsername = getUsername(partnerId) || 'unknown';
 
+        const myUserId = connectedUsers.get(socket.id) || 'none';
+        const partnerUserId = connectedUsers.get(partnerId) || 'none';
+
+        logAudit('[MATCH FOUND]', socket.id, myUsernameResolved, myUserId);
+        logAudit('[MATCH FOUND]', partnerId, partnerUsername, partnerUserId);
+
         logDebug('[QUEUE REMOVE]', { socketId: partnerId, username: partnerUsername, queueState: JSON.stringify(getStats().queues) });
-        logDebug('[MATCH CREATED]', { roomId, socketId1: socket.id, username1: myUsername, socketId2: partnerId, username2: partnerUsername, mood, mode });
+        logDebug('[MATCH CREATED]', { roomId, socketId1: socket.id, username1: myUsernameResolved, socketId2: partnerId, username2: partnerUsername, mood, mode });
 
         socket.join(roomId);
         io.sockets.sockets.get(partnerId)?.join(roomId);
 
         // Track match count for both users (not strictly awaited to not block matchmaking)
-        const myUserId = connectedUsers.get(socket.id);
-        const partnerUserId = connectedUsers.get(partnerId);
         
-        if (myUserId) socialController.updateUserProfile(myUserId, { $inc: { matchesCount: 1 } }).catch(()=>{});
-        if (partnerUserId) socialController.updateUserProfile(partnerUserId, { $inc: { matchesCount: 1 } }).catch(()=>{});
+        if (myUserId && myUserId !== 'none') socialController.updateUserProfile(myUserId, { $inc: { matchesCount: 1 } }).catch(()=>{});
+        if (partnerUserId && partnerUserId !== 'none') socialController.updateUserProfile(partnerUserId, { $inc: { matchesCount: 1 } }).catch(()=>{});
 
         socket.emit('match_found', {
           roomId,
@@ -228,10 +263,11 @@ module.exports = function setupSockets(io) {
           mode,
           isInitiator: false,
           partnerAnonymous: partnerAnon,
-          yourUsername: myUsername,
+          yourUsername: myUsernameResolved,
           partnerUsername,
-          partnerUserId: partnerUserId || null
+          partnerUserId: partnerUserId !== 'none' ? partnerUserId : null
         });
+        logAudit('[USERNAME SENT]', socket.id, partnerUsername, myUserId);
 
         io.to(partnerId).emit('match_found', {
           roomId,
@@ -240,13 +276,13 @@ module.exports = function setupSockets(io) {
           isInitiator: true,
           partnerAnonymous: anonymous,
           yourUsername: partnerUsername,
-          partnerUsername: myUsername,
-          partnerUserId: myUserId || null
+          partnerUsername: myUsernameResolved,
+          partnerUserId: myUserId !== 'none' ? myUserId : null
         });
+        logAudit('[USERNAME SENT]', partnerId, myUsernameResolved, partnerUserId);
 
-        console.log(`🎉 Match! Room: ${roomId} | ${socket.id} (${myUsername}) ↔ ${partnerId} (${partnerUsername})`);
+        console.log(`🎉 Match! Room: ${roomId} | ${socket.id} (${myUsernameResolved}) ↔ ${partnerId} (${partnerUsername})`);
       } else {
-        const myUsername = getUsername(socket.id) || 'unknown';
         logDebug('[QUEUE ADD]', { socketId: socket.id, username: myUsername, mood, mode, queueState: JSON.stringify(getStats().queues) });
 
         socket.emit('waiting', { mood, mode });
@@ -300,6 +336,10 @@ module.exports = function setupSockets(io) {
           userRoomMap[socket.id] = roomId;
           userRoomMap[botId] = roomId;
 
+          const myUserId = connectedUsers.get(socket.id) || 'none';
+          logAudit('[MATCH FOUND]', socket.id, myUsername, myUserId);
+          logAudit('[MATCH FOUND]', botId, botUsername, 'bot');
+
           logDebug('[MATCH CREATED]', { roomId, socketId1: socket.id, username1: myUsername, socketId2: botId, username2: botUsername, mood, mode: 'text' });
 
           // Join room for the real socket
@@ -315,6 +355,7 @@ module.exports = function setupSockets(io) {
             yourUsername: myUsername,
             partnerUsername: botUsername
           });
+          logAudit('[USERNAME SENT]', socket.id, botUsername, myUserId);
 
           console.log(`🤖 Fallback Match! Room: ${roomId} | ${socket.id} (${myUsername}) ↔ Bot: ${botId} (${botUsername})`);
 
