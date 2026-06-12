@@ -178,5 +178,6 @@ module.exports = {
   registerUsername,
   releaseUsername,
   regenerateUsername,
-  getUsername
+  getUsername,
+  socketToUsername
 };

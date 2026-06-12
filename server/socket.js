@@ -3,7 +3,7 @@
 
 const { joinQueue, removeFromQueue, getUserRoom, leaveRoom, getStats, activeRooms, userRoomMap } = require('./matchmaking');
 const { isBanned, checkMessage, reportUser } = require('./moderation');
-const { registerUsername, regenerateUsername, releaseUsername, getUsername } = require('./username');
+const { registerUsername, regenerateUsername, releaseUsername, getUsername, socketToUsername } = require('./username');
 const { setRecipient } = require('./mediaStore');
 const socialController = require('./controllers/socialController');
 
@@ -16,10 +16,55 @@ const matchmakingTimers = new Map();
 
 
 module.exports = function setupSockets(io) {
+  function logDebug(tag, info) {
+    const infoStr = Object.entries(info)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(', ');
+    console.log(`${tag} ${infoStr}`);
+  }
+
+  function _cleanupSocket(socketId) {
+    const timer = matchmakingTimers.get(socketId);
+    if (timer) {
+      clearTimeout(timer);
+      matchmakingTimers.delete(socketId);
+    }
+
+    const username = getUsername(socketId);
+
+    const statsBefore = getStats();
+    removeFromQueue(socketId);
+    const statsAfter = getStats();
+    if (statsBefore.totalWaiting > statsAfter.totalWaiting) {
+      logDebug('[QUEUE REMOVE]', { socketId, username: username || 'unknown', queueState: JSON.stringify(statsAfter.queues) });
+    }
+
+    if (username) {
+      releaseUsername(socketId);
+    }
+
+    const result = leaveRoom(socketId);
+    if (result) {
+      const { roomId, partnerId } = result;
+      logDebug('[MATCH DESTROYED]', { roomId, triggerSocketId: socketId, partnerSocketId: partnerId || 'none' });
+      if (partnerId) {
+        if (partnerId.startsWith('bot_')) {
+          releaseUsername(partnerId);
+        } else {
+          io.to(partnerId).emit('partner_disconnected');
+          logDebug('[PARTNER NOTIFIED]', { partnerSocketId: partnerId, event: 'partner_disconnected' });
+          io.sockets.sockets.get(partnerId)?.leave(roomId);
+        }
+      }
+    }
+
+    connectedUsers.delete(socketId);
+  }
 
   io.on('connection', (socket) => {
     const userIp = socket.handshake.headers['x-forwarded-for'] || socket.handshake.address;
     console.log(`✅ User connected: ${socket.id} (IP: ${userIp})`);
+    logDebug('[SOCKET CONNECT]', { socketId: socket.id, ip: userIp });
 
     // Prevent socket errors from crashing the server
     socket.on('error', (err) => {
@@ -29,9 +74,25 @@ module.exports = function setupSockets(io) {
     // ─── USERNAME ──────────────────────────────────────────────────
 
     socket.on('register_username', ({ storedUsername, mood } = {}) => {
+      if (storedUsername) {
+        let staleSocketId = null;
+        for (const [sId, name] of socketToUsername.entries()) {
+          if (name === storedUsername && sId !== socket.id) {
+            staleSocketId = sId;
+            break;
+          }
+        }
+        if (staleSocketId) {
+          logDebug('[STALE CLEANUP]', { staleSocketId, username: storedUsername, reason: 'guest_reconnect' });
+          _cleanupSocket(staleSocketId);
+          io.sockets.sockets.get(staleSocketId)?.disconnect(true);
+        }
+      }
+
       const name = registerUsername(socket.id, storedUsername, mood);
       socket.emit('username_assigned', { username: name });
       console.log(`🏷️  Username assigned: ${name} → ${socket.id}`);
+      logDebug('[SOCKET CONNECT]', { socketId: socket.id, username: name, mood: mood || 'none' });
     });
 
     socket.on('regenerate_username', ({ mood } = {}) => {
@@ -45,6 +106,21 @@ module.exports = function setupSockets(io) {
 
     socket.on('register_user', async ({ userId, username, moodPref } = {}) => {
       if (!userId) return;
+
+      let staleSocketId = null;
+      for (const [sId, uId] of connectedUsers.entries()) {
+        if (uId === userId && sId !== socket.id) {
+          staleSocketId = sId;
+          break;
+        }
+      }
+      if (staleSocketId) {
+        const staleUsername = getUsername(staleSocketId) || 'unknown';
+        logDebug('[STALE CLEANUP]', { staleSocketId, userId, username: staleUsername, reason: 'user_reconnect' });
+        _cleanupSocket(staleSocketId);
+        io.sockets.sockets.get(staleSocketId)?.disconnect(true);
+      }
+
       socket.userId = userId;
       connectedUsers.set(socket.id, userId);
       userStatus.set(userId, { online: true, lastSeen: null });
@@ -54,6 +130,7 @@ module.exports = function setupSockets(io) {
       try {
         const user = await socialController.findOrCreateUser(userId, username, moodPref);
         console.log(`👤 Social user registered: ${user.username} (${userId}) → ${socket.id}`);
+        logDebug('[SOCKET CONNECT]', { socketId: socket.id, userId, username: user.username });
 
         // Notify all online VHOMIES that this user came online
         const vhomies = await socialController.getVhomies(userId);
@@ -87,6 +164,28 @@ module.exports = function setupSockets(io) {
         return;
       }
 
+      // ROOM GUARD: Check if socket is in an active room before joining queue or matching
+      const existingRoomInfo = getUserRoom(socket.id);
+      if (existingRoomInfo) {
+        const { roomId, room } = existingRoomInfo;
+        const partnerId = room.users.find(id => id !== socket.id);
+        
+        logDebug('[MATCH DESTROYED]', { roomId, triggerSocketId: socket.id, partnerSocketId: partnerId || 'none' });
+        
+        leaveRoom(socket.id); // Removes room and mapping for both
+        socket.leave(roomId);
+
+        if (partnerId) {
+          if (partnerId.startsWith('bot_')) {
+            releaseUsername(partnerId);
+          } else {
+            io.to(partnerId).emit('partner_disconnected');
+            logDebug('[PARTNER NOTIFIED]', { partnerSocketId: partnerId, event: 'partner_disconnected' });
+            io.sockets.sockets.get(partnerId)?.leave(roomId);
+          }
+        }
+      }
+
       // Clear any existing timer for this socket
       const existingTimer = matchmakingTimers.get(socket.id);
       if (existingTimer) {
@@ -107,8 +206,11 @@ module.exports = function setupSockets(io) {
         }
 
         // Resolve both usernames to include in match_found
-        const myUsername      = getUsername(socket.id);
-        const partnerUsername = getUsername(partnerId);
+        const myUsername      = getUsername(socket.id) || 'unknown';
+        const partnerUsername = getUsername(partnerId) || 'unknown';
+
+        logDebug('[QUEUE REMOVE]', { socketId: partnerId, username: partnerUsername, queueState: JSON.stringify(getStats().queues) });
+        logDebug('[MATCH CREATED]', { roomId, socketId1: socket.id, username1: myUsername, socketId2: partnerId, username2: partnerUsername, mood, mode });
 
         socket.join(roomId);
         io.sockets.sockets.get(partnerId)?.join(roomId);
@@ -144,6 +246,9 @@ module.exports = function setupSockets(io) {
 
         console.log(`🎉 Match! Room: ${roomId} | ${socket.id} (${myUsername}) ↔ ${partnerId} (${partnerUsername})`);
       } else {
+        const myUsername = getUsername(socket.id) || 'unknown';
+        logDebug('[QUEUE ADD]', { socketId: socket.id, username: myUsername, mood, mode, queueState: JSON.stringify(getStats().queues) });
+
         socket.emit('waiting', { mood, mode });
         console.log(`⏳ ${socket.id} waiting for match...`);
 
@@ -158,7 +263,13 @@ module.exports = function setupSockets(io) {
           }
 
           matchmakingTimers.delete(socket.id);
+          
+          const statsBefore = getStats();
           removeFromQueue(socket.id);
+          const statsAfter = getStats();
+          if (statsBefore.totalWaiting > statsAfter.totalWaiting) {
+            logDebug('[QUEUE REMOVE]', { socketId: socket.id, username: myUsername, queueState: JSON.stringify(statsAfter.queues) });
+          }
 
           // Create bot room
           const { v4: uuidv4 } = require('uuid');
@@ -189,11 +300,12 @@ module.exports = function setupSockets(io) {
           userRoomMap[socket.id] = roomId;
           userRoomMap[botId] = roomId;
 
+          logDebug('[MATCH CREATED]', { roomId, socketId1: socket.id, username1: myUsername, socketId2: botId, username2: botUsername, mood, mode: 'text' });
+
           // Join room for the real socket
           socket.join(roomId);
 
           // Emit match_found (forcing mode: 'text')
-          const myUsername = getUsername(socket.id);
           socket.emit('match_found', {
             roomId,
             mood,
@@ -221,7 +333,13 @@ module.exports = function setupSockets(io) {
         clearTimeout(timer);
         matchmakingTimers.delete(socket.id);
       }
+      const myUsername = getUsername(socket.id) || 'unknown';
+      const statsBefore = getStats();
       removeFromQueue(socket.id);
+      const statsAfter = getStats();
+      if (statsBefore.totalWaiting > statsAfter.totalWaiting) {
+        logDebug('[QUEUE REMOVE]', { socketId: socket.id, username: myUsername, queueState: JSON.stringify(statsAfter.queues) });
+      }
       socket.emit('search_cancelled');
       console.log(`❌ ${socket.id} cancelled search`);
     });
@@ -311,6 +429,8 @@ module.exports = function setupSockets(io) {
       const result = leaveRoom(socket.id);
       if (result) {
         const { roomId, partnerId } = result;
+        logDebug('[MATCH DESTROYED]', { roomId, triggerSocketId: socket.id, partnerSocketId: partnerId || 'none' });
+        
         socket.leave(roomId);
 
         // Tell partner they were skipped (or release bot username)
@@ -320,6 +440,7 @@ module.exports = function setupSockets(io) {
             releaseUsername(partnerId);
           } else {
             io.to(partnerId).emit('partner_skipped');
+            logDebug('[PARTNER NOTIFIED]', { partnerSocketId: partnerId, event: 'partner_skipped' });
             io.sockets.sockets.get(partnerId)?.leave(roomId);
           }
         }
@@ -586,12 +707,12 @@ module.exports = function setupSockets(io) {
     // ─── DISCONNECT ──────────────────────────────────────────────
 
     socket.on('disconnect', async () => {
-      console.log(`❌ User disconnected: ${socket.id}`);
+      const userId = connectedUsers.get(socket.id) || 'none';
+      const username = getUsername(socket.id) || 'unknown';
+      logDebug('[SOCKET DISCONNECT]', { socketId: socket.id, userId, username });
 
       const offlineUserId = connectedUsers.get(socket.id);
       if (offlineUserId) {
-        connectedUsers.delete(socket.id);
-        
         // Wait a small bit and check if they have any other active sockets
         setTimeout(async () => {
           const hasOtherSockets = Array.from(connectedUsers.values()).includes(offlineUserId);
@@ -610,30 +731,8 @@ module.exports = function setupSockets(io) {
         }, 3000);
       }
 
-      releaseUsername(socket.id);
-      removeFromQueue(socket.id);
-
-      // Clear matchmaking timer if it exists
-      const timer = matchmakingTimers.get(socket.id);
-      if (timer) {
-        clearTimeout(timer);
-        matchmakingTimers.delete(socket.id);
-      }
-
-      // Notify partner if in a room
-      const result = leaveRoom(socket.id);
-      if (result) {
-        const { roomId, partnerId } = result;
-        if (partnerId) {
-          if (partnerId.startsWith('bot_')) {
-            const { releaseUsername } = require('./username');
-            releaseUsername(partnerId);
-          } else {
-            io.to(partnerId).emit('partner_disconnected');
-            io.sockets.sockets.get(partnerId)?.leave(roomId);
-          }
-        }
-      }
+      _cleanupSocket(socket.id);
+      console.log(`❌ User disconnected cleanup finished: ${socket.id}`);
     });
 
     // ─── ADMIN / DEBUG ───────────────────────────────────────────
