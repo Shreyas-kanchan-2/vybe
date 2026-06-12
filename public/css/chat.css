@@ -60,6 +60,26 @@
     --shadow-modal: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 30px rgba(var(--primary-rgb), 0.02);
     --shadow-avatar: 0 0 10px rgba(var(--primary-rgb), 0.15);
   }
+
+  /* Header UX Fix — Username Visibility */
+  .topbar-left {
+    flex: 1;
+    min-width: 0;
+    gap: 6px !important;
+  }
+  .topbar-stranger {
+    max-width: none !important;
+    flex: 1;
+    min-width: 0;
+  }
+  .topbar-right {
+    gap: 8px !important;
+  }
+  .vhomie-request-btn {
+    padding: 8px 10px !important;
+    width: auto !important;
+    flex-shrink: 0;
+  }
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -334,6 +354,23 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 140px;
+}
+
+.topbar-right {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.topbar-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #4CAF50;
+  flex-shrink: 0;
+  display: inline-block;
+  margin-left: 2px;
 }
 
 /* Centre: mode badge (e.g. "💬 Text") */
@@ -856,7 +893,7 @@ body {
 @media (max-width: 430px) {
   .chat-topbar { padding: 10px 14px; gap: 4px; }
   .topbar-logo { font-size: 14px; }
-  .topbar-stranger { font-size: 12px; max-width: 100px; }
+  .topbar-stranger { font-size: 12px; }
   .topbar-mode { font-size: 11px; padding: 3px 8px; }
   .next-btn { font-size: 12px; padding: 0 14px; height: 40px; border-radius: 12px; }
   .setup-inner { padding: 20px 16px; }

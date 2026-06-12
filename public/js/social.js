@@ -45,6 +45,10 @@ const VybeSocial = (() => {
     _bindSocketEvents();
     _bindUiEvents();
 
+    if (DOM.requestBtn) {
+      _setRequestBtnState(DOM.requestBtn.dataset.state || 'idle');
+    }
+
     // Restore session on load
     _restoreSession();
   }
@@ -696,6 +700,12 @@ const VybeSocial = (() => {
     DOM.setupCloseBtn?.addEventListener('click', () => {
       if (DOM.setupOverlay) DOM.setupOverlay.style.display = 'none';
     });
+
+    window.addEventListener('resize', () => {
+      if (DOM.requestBtn) {
+        _setRequestBtnState(DOM.requestBtn.dataset.state || 'idle');
+      }
+    });
   }
 
   // ─── AUTH MODAL UI ACTIONS ───────────────────────────────────────────────
@@ -1280,20 +1290,23 @@ const VybeSocial = (() => {
     if (!DOM.requestBtn) return;
     DOM.requestBtn.disabled = (state !== 'idle');
     DOM.requestBtn.dataset.state = state;
+    
+    const isMobile = window.innerWidth <= 768;
+    
     switch (state) {
       case 'idle':
-        DOM.requestBtn.innerHTML = '✨ Add VHOMIE';
+        DOM.requestBtn.innerHTML = isMobile ? '✨ V' : '✨ Add VHOMIE';
         DOM.requestBtn.title = 'Send VHOMIE request';
         break;
       case 'sending':
-        DOM.requestBtn.innerHTML = '⏳ Sending...';
+        DOM.requestBtn.innerHTML = isMobile ? '⏳ V' : '⏳ Sending...';
         break;
       case 'sent':
-        DOM.requestBtn.innerHTML = '✓ Sent!';
+        DOM.requestBtn.innerHTML = isMobile ? '✓ V' : '✓ Sent!';
         DOM.requestBtn.title = 'Request sent — waiting for response';
         break;
       case 'vhomies':
-        DOM.requestBtn.innerHTML = '💚 VHOMIES';
+        DOM.requestBtn.innerHTML = isMobile ? '💚 V' : '💚 VHOMIES';
         DOM.requestBtn.title = 'You are VHOMIES!';
         break;
     }
