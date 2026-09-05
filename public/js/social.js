@@ -387,13 +387,9 @@ const VybeSocial = (() => {
   // ─── UI EVENTS ────────────────────────────────────────────────────────────
 
   function _bindUiEvents() {
-    // Profile button: open drawer if logged in, otherwise open auth modal
+    // Profile button: open drawer directly (auth modal is hidden per configuration)
     DOM.profileBtn?.addEventListener('click', () => {
-      if (_isLoggedIn) {
-        openDrawer();
-      } else {
-        _openAuthModal();
-      }
+      openDrawer();
     });
 
     DOM.drawerClose?.addEventListener('click', closeDrawer);
@@ -715,9 +711,11 @@ const VybeSocial = (() => {
   // ─── AUTH MODAL UI ACTIONS ───────────────────────────────────────────────
 
   function _openAuthModal() {
+    // Auth modal interface is preserved in codebase for future use but hidden currently
     _hideRequestPopup();
-    DOM.authModal?.classList.add('show');
-    _switchAuthTab('login');
+    return;
+    // DOM.authModal?.classList.add('show');
+    // _switchAuthTab('login');
   }
 
   function _closeAuthModal() {

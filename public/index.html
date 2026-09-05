@@ -2561,7 +2561,27 @@
     function selectMood(btn) {
       document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
+      const moodSpan = btn.querySelector('span:last-child');
+      if (!moodSpan) return;
+      const nameMap = {
+        'hype': 'hype',
+        'lowkey': 'lowkey',
+        'deep talk': 'deeptalk',
+        'silly': 'silly',
+        '3am feels': '3amfeels',
+        'bored af': 'boredaf'
+      };
+      const moodKey = nameMap[moodSpan.textContent.trim().toLowerCase()] || 'hype';
+      try { localStorage.setItem('vybe_selected_mood', moodKey); } catch(err){}
+      document.querySelectorAll('a[href*="/chat.html"]').forEach(a => {
+        a.href = `/chat.html?mood=${moodKey}&auto=1`;
+      });
     }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const activeBtn = document.querySelector('.mood-btn.active');
+      if (activeBtn) selectMood(activeBtn);
+    });
 
     // Signup
     const emails = new Set();
@@ -2705,8 +2725,8 @@
     </div>
   </div>
 
-  <!-- AUTH MODAL -->
-  <div class="vhomie-popup-overlay" id="auth-modal">
+  <!-- AUTH MODAL (PRESERVED FOR FUTURE USE - HIDDEN CURRENTLY) -->
+  <div class="vhomie-popup-overlay" id="auth-modal" style="display: none !important;">
     <div class="vhomie-popup auth-modal-box">
       <!-- Tabs header -->
       <div class="auth-tabs" id="auth-modal-tabs">

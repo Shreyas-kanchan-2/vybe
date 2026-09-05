@@ -40,12 +40,50 @@ const moodEmojis = {
   silly: '😂', '3amfeels': '🌙', boredaf: '🎮'
 };
 
+let searchStatusTimer = null;
+
+function updateSearchStatusMessages() {
+  stopSearchStatusTimer();
+  const statusEl = document.getElementById('search-status');
+  if (!statusEl) return;
+
+  const safeMood = escapeHtml(currentMood);
+  const messages = [
+    `Looking for someone <span id="search-mood">${safeMood}</span> to chat with`,
+    `Searching for active ${safeMood} strangers...`,
+    `Expanding search to find available matches...`,
+    `Almost there! Connecting you soon...`
+  ];
+  let idx = 0;
+  statusEl.innerHTML = messages[0];
+
+  function step() {
+    searchStatusTimer = setTimeout(() => {
+      idx = (idx + 1) % messages.length;
+      if (statusEl) statusEl.innerHTML = messages[idx];
+      const searchScreen = document.getElementById('searching-screen');
+      if (searchScreen && searchScreen.classList.contains('active')) {
+        step();
+      }
+    }, 3500);
+  }
+  step();
+}
+
+function stopSearchStatusTimer() {
+  if (searchStatusTimer) {
+    clearTimeout(searchStatusTimer);
+    searchStatusTimer = null;
+  }
+}
+
 document.getElementById('mood-grid').addEventListener('click', (e) => {
   const btn = e.target.closest('.mood-pill');
   if (!btn) return;
   document.querySelectorAll('.mood-pill').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   currentMood = btn.dataset.mood;
+  try { localStorage.setItem('vybe_selected_mood', currentMood); } catch(err){}
   VybeUsername.setMood(currentMood);
 });
 
@@ -61,25 +99,39 @@ document.getElementById('anon-toggle').addEventListener('change', (e) => {
   isAnonymous = e.target.checked;
 });
 
-document.getElementById('start-btn').addEventListener('click', async () => {
-  const activeMood = document.querySelector('.mood-pill.active').dataset.mood;
-  const activeMode = document.querySelector('.mode-pill.active').dataset.mode;
+async function startMatchSearch() {
+  const activeMood = document.querySelector('.mood-pill.active')?.dataset.mood || 'hype';
+  const activeMode = document.querySelector('.mode-pill.active')?.dataset.mode || 'text';
   isAnonymous = document.getElementById('anon-toggle').checked;
   currentMood = activeMood;
   currentMode = activeMode;
 
-  document.getElementById('search-emoji').textContent = moodEmojis[currentMood] || '🔥';
-  document.getElementById('search-mood').textContent = currentMood;
+  const emojiEl = document.getElementById('search-emoji');
+  if (emojiEl) emojiEl.textContent = moodEmojis[currentMood] || '🔥';
 
   showScreen('searching-screen');
+  updateSearchStatusMessages();
 
   // Ensure username registration completes before emitting find_match
   await VybeUsername.requestUsername(currentMood);
 
-  socket.emit('find_match', { mood: currentMood, mode: currentMode, anonymous: isAnonymous });
-});
+  const emitSearch = () => {
+    socket.emit('find_match', { mood: currentMood, mode: currentMode, anonymous: isAnonymous });
+  };
+
+  if (!socket.connected) {
+    const statusEl = document.getElementById('search-status');
+    if (statusEl) statusEl.innerHTML = `Connecting to server...`;
+    socket.once('connect', emitSearch);
+  } else {
+    emitSearch();
+  }
+}
+
+document.getElementById('start-btn').addEventListener('click', startMatchSearch);
 
 document.getElementById('cancel-btn').addEventListener('click', () => {
+  stopSearchStatusTimer();
   socket.emit('cancel_search');
   showScreen('setup-screen');
 });
@@ -91,10 +143,12 @@ socket.on('waiting', () => {
 });
 
 socket.on('search_cancelled', () => {
+  stopSearchStatusTimer();
   showScreen('setup-screen');
 });
 
 socket.on('match_found', async ({ roomId, mood, mode, isInitiator, partnerAnonymous, yourUsername, partnerUsername, partnerUserId }) => {
+  stopSearchStatusTimer();
   currentRoom = roomId;
   currentMode = mode;
   VybeSocial.setPartnerUserId(partnerUserId);
@@ -626,7 +680,44 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ─── INIT ────────────────────────────────────────────────────────────────────
-showScreen('setup-screen');
+function initSetupFromUrlAndStorage() {
+  const urlParams = new URLSearchParams(window.location.search);
+  let paramMood = urlParams.get('mood');
+  if (!paramMood) {
+    try { paramMood = localStorage.getItem('vybe_selected_mood'); } catch(err){}
+  }
+  const paramMode = urlParams.get('mode');
+  const autoStart = urlParams.get('auto') === '1' || urlParams.get('auto') === 'true';
+
+  if (paramMood) {
+    const moodPill = document.querySelector(`.mood-pill[data-mood="${paramMood}"]`);
+    if (moodPill) {
+      document.querySelectorAll('.mood-pill').forEach(b => b.classList.remove('active'));
+      moodPill.classList.add('active');
+      currentMood = paramMood;
+      VybeUsername.setMood(currentMood);
+    }
+  }
+
+  if (paramMode) {
+    const modePill = document.querySelector(`.mode-pill[data-mode="${paramMode}"]`);
+    if (modePill) {
+      document.querySelectorAll('.mode-pill').forEach(b => b.classList.remove('active'));
+      modePill.classList.add('active');
+      currentMode = paramMode;
+    }
+  }
+
+  if (autoStart) {
+    const cleanUrl = window.location.pathname;
+    window.history.replaceState({}, document.title, cleanUrl);
+    startMatchSearch();
+  } else {
+    showScreen('setup-screen');
+  }
+}
+
+initSetupFromUrlAndStorage();
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  SWIPE-TO-REPLY SYSTEM

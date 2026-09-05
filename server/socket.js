@@ -308,7 +308,18 @@ module.exports = function setupSockets(io) {
         matchmakingTimers.delete(socket.id);
       }
 
-      const result = joinQueue(socket.id, mood, mode, anonymous);
+      let result = joinQueue(socket.id, mood, mode, anonymous);
+
+      // Verify partner socket is active
+      if (result) {
+        let partnerSocket = io.sockets.sockets.get(result.partnerId);
+        if (!partnerSocket || (!partnerSocket.connected && !result.partnerId.startsWith('bot_'))) {
+          console.log(`⚠️ Partner ${result.partnerId} is disconnected, retrying match for ${socket.id}...`);
+          leaveRoom(result.partnerId);
+          removeFromQueue(result.partnerId);
+          result = joinQueue(socket.id, mood, mode, anonymous);
+        }
+      }
 
       if (result) {
         const { roomId, partnerId, partnerAnon } = result;

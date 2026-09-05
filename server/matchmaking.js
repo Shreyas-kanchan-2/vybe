@@ -27,9 +27,11 @@ function joinQueue(socketId, mood, mode, anonymous) {
 
   if (!waitingQueues[key]) waitingQueues[key] = [];
 
-  // Check if someone is already waiting with same mood+mode
-  if (waitingQueues[key].length > 0) {
-    const partner = waitingQueues[key].shift();
+  // 1. Check for exact match with same mood + mode
+  const partnerIndex = waitingQueues[key].findIndex(u => u.socketId !== socketId);
+  if (partnerIndex !== -1) {
+    const [partner] = waitingQueues[key].splice(partnerIndex, 1);
+    if (waitingQueues[key].length === 0) delete waitingQueues[key];
 
     // Create a room
     const roomId = uuidv4();
@@ -44,6 +46,30 @@ function joinQueue(socketId, mood, mode, anonymous) {
     userRoomMap[socketId] = roomId;
 
     return { roomId, partnerId: partner.socketId, partnerAnon: partner.anonymous };
+  }
+
+  // 2. Fallback: check for any partner waiting in the same mode regardless of mood
+  for (const qKey in waitingQueues) {
+    if (qKey.endsWith(`_${mode}`)) {
+      const altIndex = waitingQueues[qKey].findIndex(u => u.socketId !== socketId);
+      if (altIndex !== -1) {
+        const [partner] = waitingQueues[qKey].splice(altIndex, 1);
+        if (waitingQueues[qKey].length === 0) delete waitingQueues[qKey];
+
+        const roomId = uuidv4();
+        activeRooms[roomId] = {
+          users: [partner.socketId, socketId],
+          mood,
+          mode,
+          createdAt: Date.now()
+        };
+
+        userRoomMap[partner.socketId] = roomId;
+        userRoomMap[socketId] = roomId;
+
+        return { roomId, partnerId: partner.socketId, partnerAnon: partner.anonymous };
+      }
+    }
   }
 
   // No match yet — add to queue
