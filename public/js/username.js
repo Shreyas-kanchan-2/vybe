@@ -40,6 +40,13 @@ function requestUsername(mood = null) {
 
   _registrationPromise = new Promise((resolve) => {
     _registrationResolve = resolve;
+    setTimeout(() => {
+      if (_registrationResolve === resolve) {
+        _registrationResolve = null;
+        _registrationPromise = null;
+        resolve(_currentUsername);
+      }
+    }, 3000);
   });
 
   _socket.emit('register_username', {

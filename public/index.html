@@ -2574,7 +2574,7 @@
       const moodKey = nameMap[moodSpan.textContent.trim().toLowerCase()] || 'hype';
       try { localStorage.setItem('vybe_selected_mood', moodKey); } catch(err){}
       document.querySelectorAll('a[href*="/chat.html"]').forEach(a => {
-        a.href = `/chat.html?mood=${moodKey}&auto=1`;
+        a.href = `/chat.html?mood=${moodKey}`;
       });
     }
 

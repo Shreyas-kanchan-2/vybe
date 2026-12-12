@@ -5,7 +5,7 @@
 // will fail to parse entirely, breaking ALL functionality.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const socket = io(window.location.origin, { transports: ['websocket'] });
+const socket = io(window.location.origin, { transports: ['websocket', 'polling'] });
 // Initialize Social modules
 VybeSocial.init(socket);
 VhomieChat.init(socket, VybeSocial.getUserId());
@@ -112,10 +112,9 @@ async function startMatchSearch() {
   showScreen('searching-screen');
   updateSearchStatusMessages();
 
-  // Ensure username registration completes before emitting find_match
-  await VybeUsername.requestUsername(currentMood);
-
-  const emitSearch = () => {
+  const emitSearch = async () => {
+    // Ensure username registration completes before emitting find_match
+    await VybeUsername.requestUsername(currentMood);
     socket.emit('find_match', { mood: currentMood, mode: currentMode, anonymous: isAnonymous });
   };
 
@@ -124,7 +123,7 @@ async function startMatchSearch() {
     if (statusEl) statusEl.innerHTML = `Connecting to server...`;
     socket.once('connect', emitSearch);
   } else {
-    emitSearch();
+    await emitSearch();
   }
 }
 

@@ -8,7 +8,7 @@ async function fetchIceServers() {
     const res = await fetch('/api/webrtc/ice');
     if (res.ok) {
       const data = await res.json();
-      ICE_SERVERS = data.iceServers;
+      ICE_SERVERS = { iceServers: data.iceServers };
       return ICE_SERVERS;
     }
   } catch (err) {
