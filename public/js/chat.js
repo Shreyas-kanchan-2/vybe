@@ -5,7 +5,7 @@
 // will fail to parse entirely, breaking ALL functionality.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const socket = io(window.location.origin, { transports: ['websocket', 'polling'] });
+const socket = io((window.VYBE_CONFIG && window.VYBE_CONFIG.backendUrl) || window.location.origin, { transports: ['websocket', 'polling'] });
 // Initialize Social modules
 VybeSocial.init(socket);
 VhomieChat.init(socket, VybeSocial.getUserId());
@@ -1287,7 +1287,7 @@ if (sendMediaConfirmBtn) {
     formData.append('roomId', currentRoom);
 
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/media/upload', true);
+    xhr.open('POST', vybeApiUrl('/api/media/upload'), true);
 
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) {
@@ -1318,7 +1318,7 @@ if (sendMediaConfirmBtn) {
           type: selectedFileType,
           viewOnce: response.viewOnce,
           nsfw: response.nsfw,
-          thumbnailUrl: response.thumbnailUrl,
+          thumbnailUrl: response.thumbnailUrl ? vybeApiUrl(response.thumbnailUrl) : response.thumbnailUrl,
           caption: caption
         });
       } else {
@@ -1400,7 +1400,7 @@ function openMediaViewer(mediaId, type, viewOnce, direction, caption) {
   }
 
   // Fetch as Blob, passing socket.id so the server can verify the requester is the recipient
-  fetch(`/api/media/view/${mediaId}?sid=${encodeURIComponent(socket.id)}`)
+  fetch(vybeApiUrl(`/api/media/view/${mediaId}?sid=${encodeURIComponent(socket.id)}`))
     .then(async (res) => {
       if (!res.ok) {
         // Parse JSON error from server if available
@@ -1605,7 +1605,7 @@ if (submitReportBtn) {
     const checked = document.querySelector('input[name="report-reason"]:checked');
     const reason = checked ? checked.value : 'nsfw';
 
-    fetch('/api/media/report', {
+    fetch(vybeApiUrl('/api/media/report'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'

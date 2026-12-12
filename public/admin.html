@@ -484,6 +484,7 @@
     </div>
   </main>
 
+  <script src="/js/config.js"></script>
   <script>
     let authToken = localStorage.getItem('vybe_admin_token') || '';
 
@@ -497,7 +498,7 @@
       const username = document.getElementById('auth-username').value.trim();
       const password = document.getElementById('auth-password').value;
 
-      fetch('/api/admin/login', {
+      fetch(vybeApiUrl('/api/admin/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password })
@@ -534,7 +535,7 @@
     function fetchStats() {
       if (!authToken) return;
 
-      fetch('/api/admin/stats', {
+      fetch(vybeApiUrl('/api/admin/stats'), {
         headers: { 'Authorization': `Bearer ${authToken}` }
       })
       .then(res => {
@@ -575,7 +576,7 @@
         card.className = `media-card ${m.reported ? 'flagged' : ''}`;
         
         // Show thumbnail preview safely
-        const previewUrl = `/api/media/thumbnail/${m.id}`;
+        const previewUrl = vybeApiUrl(`/api/media/thumbnail/${m.id}`);
         
         let fileTypeLabel = m.mimeType.startsWith('video/') ? '🎥 Video' : '📸 Photo';
         let statusBadge = m.status;
@@ -653,7 +654,7 @@
     function deleteMedia(mediaId) {
       if (!confirm('Are you sure you want to permanently delete this media from the server?')) return;
 
-      fetch('/api/admin/delete-media', {
+      fetch(vybeApiUrl('/api/admin/delete-media'), {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -672,7 +673,7 @@
     function banIp(ip, reason) {
       if (!confirm(`Are you sure you want to ban IP: ${ip}?`)) return;
 
-      fetch('/api/admin/ban', {
+      fetch(vybeApiUrl('/api/admin/ban'), {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',

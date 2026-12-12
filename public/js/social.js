@@ -109,7 +109,7 @@ const VybeSocial = (() => {
   async function _fetchUserProfileWithToken(token) {
     if (!token) return false;
     try {
-      const res = await fetch('/api/auth/me', {
+      const res = await fetch(vybeApiUrl('/api/auth/me'), {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
@@ -137,7 +137,7 @@ const VybeSocial = (() => {
   async function _refreshAccessToken() {
     if (!_refreshToken) return false;
     try {
-      const res = await fetch('/api/auth/refresh', {
+      const res = await fetch(vybeApiUrl('/api/auth/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: _refreshToken })
@@ -170,14 +170,15 @@ const VybeSocial = (() => {
       options.headers['Authorization'] = `Bearer ${_accessToken}`;
     }
 
-    let res = await fetch(url, options);
+    const resolvedUrl = window.vybeApiUrl ? window.vybeApiUrl(url) : url;
+    let res = await fetch(resolvedUrl, options);
 
     if (res.status === 403 || res.status === 401) {
       // Access token expired, attempt to refresh
       const refreshed = await _refreshAccessToken();
       if (refreshed) {
         options.headers['Authorization'] = `Bearer ${_accessToken}`;
-        res = await fetch(url, options);
+        res = await fetch(resolvedUrl, options);
       } else {
         _logout();
         _openAuthModal();
@@ -556,7 +557,7 @@ const VybeSocial = (() => {
       DOM.signupSubmitBtn.disabled = true;
 
       try {
-        const res = await fetch('/api/auth/signup', {
+        const res = await fetch(vybeApiUrl('/api/auth/signup'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, email, password })
@@ -572,7 +573,7 @@ const VybeSocial = (() => {
           const debugContainer = document.getElementById('debug-verify-container');
           const debugLink = document.getElementById('debug-verify-link');
           if (debugContainer && debugLink) {
-            debugLink.href = `/api/auth/verify?token=${data.verificationToken}`;
+            debugLink.href = vybeApiUrl(`/api/auth/verify?token=${data.verificationToken}`);
             debugContainer.style.display = 'block';
           }
         }
@@ -596,7 +597,7 @@ const VybeSocial = (() => {
       DOM.loginSubmitBtn.disabled = true;
 
       try {
-        const res = await fetch('/api/auth/login', {
+        const res = await fetch(vybeApiUrl('/api/auth/login'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password, rememberMe })
@@ -649,7 +650,7 @@ const VybeSocial = (() => {
       DOM.verifyResendBtn.textContent = 'Sending...';
 
       try {
-        const res = await fetch('/api/auth/resend-verification', {
+        const res = await fetch(vybeApiUrl('/api/auth/resend-verification'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: _verifiedEmail })
@@ -886,7 +887,7 @@ const VybeSocial = (() => {
 
     _usernameCheckTimeout = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/profile/check-username?username=${encodeURIComponent(username)}&excludeUserId=${_userId}`);
+        const res = await fetch(vybeApiUrl(`/api/profile/check-username?username=${encodeURIComponent(username)}&excludeUserId=${_userId}`));
         const data = await res.json();
         
         if (DOM.setupUsernameFeedback) {

@@ -5,7 +5,8 @@ let ICE_SERVERS = null;
 async function fetchIceServers() {
   if (ICE_SERVERS) return ICE_SERVERS;
   try {
-    const res = await fetch('/api/webrtc/ice');
+    const url = window.vybeApiUrl ? window.vybeApiUrl('/api/webrtc/ice') : '/api/webrtc/ice';
+    const res = await fetch(url);
     if (res.ok) {
       const data = await res.json();
       ICE_SERVERS = { iceServers: data.iceServers };

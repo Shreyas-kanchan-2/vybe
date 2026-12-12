@@ -2921,11 +2921,13 @@
       alert(`PROMISE REJECTION: ${event.reason}`);
     });
   </script>
+  <script src="/js/config.js"></script>
   <script src="/js/social.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       // Initialize connection strictly for social features (not matchmaking)
-      const socket = io({ transports: ['websocket'] });
+      const backendUrl = (window.VYBE_CONFIG && window.VYBE_CONFIG.backendUrl) || window.location.origin;
+      const socket = io(backendUrl, { transports: ['websocket', 'polling'] });
       VybeSocial.init(socket);
     });
   </script>
