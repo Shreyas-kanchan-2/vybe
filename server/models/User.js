@@ -32,6 +32,5 @@ userSchema.pre('save', function() {
 
 // Index for live case-insensitive check-username queries
 userSchema.index({ username: 1 });
-userSchema.index({ email: 1 }); // Fast email lookups for login/signup
 
 module.exports = mongoose.model('User', userSchema);

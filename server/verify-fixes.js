@@ -107,7 +107,7 @@ const mediaModelSource = require('fs').readFileSync(require('path').join(__dirna
 test('Media has createdAt index', () => assert.ok(mediaModelSource.includes("index({ createdAt: 1 })")));
 test('Media has compound status+expiresAt index', () => assert.ok(mediaModelSource.includes("index({ status: 1, expiresAt: 1 })")));
 const userModelSource = require('fs').readFileSync(require('path').join(__dirname, 'models', 'User.js'), 'utf-8');
-test('User has email index', () => assert.ok(userModelSource.includes("index({ email: 1 })")));
+test('User has email index', () => assert.ok(/email:\s*\{[^}]*unique:\s*true/.test(userModelSource) || userModelSource.includes("index({ email: 1 }")));
 
 // ─── 10. Package.json cleanup ─────────────────────────────────────
 console.log('\n[10] Dependency Cleanup');
