@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <title>VYBE — Log in or sign up</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root { --black:#080808; --acid:#CAFF00; --coral:#FF4D6D; --white:#F5F5F0; --muted:#888880; --card:#111; --border:#262626; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--black); color:var(--white); font-family:'DM Sans',sans-serif; min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:24px; }
+    main { width:100%; max-width:380px; }
+    .logo { font:800 28px 'Syne',sans-serif; color:var(--white); text-decoration:none; }
+    .logo span { color:var(--acid); }
+    h1 { font:800 34px/1.1 'Syne',sans-serif; margin:28px 0 20px; }
+    .tabs { display:grid; grid-template-columns:1fr 1fr; background:var(--card); border-radius:100px; padding:4px; margin-bottom:20px; }
+    .tabs button { background:none; border:0; color:var(--muted); padding:11px; border-radius:100px; font:700 14px 'Syne',sans-serif; cursor:pointer; }
+    .tabs button[aria-pressed="true"] { background:var(--acid); color:var(--black); }
+    form { display:flex; flex-direction:column; gap:14px; }
+    [hidden] { display:none !important; }
+    label { display:flex; flex-direction:column; gap:6px; font-size:14px; color:var(--muted); }
+    input:not([type=checkbox]) { width:100%; background:var(--card); border:1px solid var(--border); border-radius:12px; color:var(--white); padding:14px 16px; font:16px 'DM Sans',sans-serif; }
+    input:focus-visible, button:focus-visible, a:focus-visible { outline:2px solid var(--acid); outline-offset:2px; }
+    .check { flex-direction:row; align-items:flex-start; gap:10px; }
+    .check input { accent-color:var(--acid); margin-top:3px; }
+    a { color:var(--white); }
+    .hint { font-size:13px; }
+    .hint.ok { color:var(--acid); }
+    .main-btn { background:var(--acid); color:var(--black); border:0; border-radius:100px; padding:15px; font:700 15px 'Syne',sans-serif; cursor:pointer; }
+    .main-btn:disabled { opacity:.5; cursor:wait; }
+    #msg { margin-top:16px; font-size:14px; line-height:1.5; color:var(--coral); }
+    #msg.ok { color:var(--acid); }
+    #resend { margin-top:8px; background:none; border:0; color:var(--white); text-decoration:underline; cursor:pointer; font-size:14px; }
+    .guest { margin-top:24px; text-align:center; font-size:14px; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="logo" href="/">VY<span>BE</span></a>
+  <h1 id="title">Welcome back</h1>
+
+  <div class="tabs">
+    <button type="button" id="tab-login" aria-pressed="true">Log in</button>
+    <button type="button" id="tab-signup" aria-pressed="false">Sign up</button>
+  </div>
+
+  <form id="login-form">
+    <label>Email <input name="email" type="email" autocomplete="email" required></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <label class="check"><input name="rememberMe" type="checkbox"> Keep me logged in</label>
+    <button class="main-btn">Log in</button>
+  </form>
+
+  <form id="signup-form" hidden>
+    <label>Name <input name="name" autocomplete="nickname" minlength="3" maxlength="30" required></label>
+    <label>Email <input name="email" type="email" autocomplete="email" required></label>
+    <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+    <p class="hint" id="hint" style="color:var(--muted)">8+ characters with uppercase, lowercase, number and symbol.</p>
+    <label class="check"><input type="checkbox" required> <span>I'm 16 or older and accept the <a href="/terms.html">Terms</a> and <a href="/privacy.html">Privacy Policy</a></span></label>
+    <button class="main-btn">Create account</button>
+  </form>
+
+  <p id="msg" role="status"></p>
+  <button type="button" id="resend" hidden>Resend verification email</button>
+  <p class="guest"><a href="/chat.html">Continue as guest</a></p>
+</main>
+
+<script src="/js/config.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const loginForm = $('login-form'), signupForm = $('signup-form');
+  let pendingEmail = '';
+
+  function show(mode) {
+    const login = mode === 'login';
+    loginForm.hidden = !login;
+    signupForm.hidden = login;
+    $('tab-login').setAttribute('aria-pressed', login);
+    $('tab-signup').setAttribute('aria-pressed', !login);
+    $('title').textContent = login ? 'Welcome back' : 'Find your people';
+    say('');
+    $('resend').hidden = true;
+  }
+  function say(text, ok) {
+    $('msg').textContent = text;
+    $('msg').className = ok ? 'ok' : '';
+  }
+  async function post(path, body) {
+    const url = window.vybeApiUrl ? window.vybeApiUrl(path) : path;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.message || 'Request failed. Try again.'), data);
+    return data;
+  }
+  async function submit(form, work) {
+    const btn = form.querySelector('.main-btn');
+    btn.disabled = true;
+    say('');
+    $('resend').hidden = true;
+    try { await work(Object.fromEntries(new FormData(form))); }
+    catch (err) {
+      say(err instanceof TypeError ? "Can't reach the server. Check your connection." : err.message);
+      if (err.error === 'email_not_verified') {
+        pendingEmail = err.email;
+        $('resend').hidden = false;
+      }
+    }
+    finally { btn.disabled = false; }
+  }
+
+  $('tab-login').onclick = () => show('login');
+  $('tab-signup').onclick = () => show('signup');
+
+  signupForm.password.oninput = e => {
+    const v = e.target.value;
+    const ok = v.length >= 8 && /[A-Z]/.test(v) && /[a-z]/.test(v) && /[0-9]/.test(v) && /[!@#$%^&*(),.?":{}|<>]/.test(v);
+    $('hint').className = ok ? 'hint ok' : 'hint';
+    $('hint').style.color = ok ? '' : 'var(--muted)';
+  };
+
+  loginForm.onsubmit = e => {
+    e.preventDefault();
+    submit(loginForm, async f => {
+      const data = await post('/api/auth/login', { email: f.email, password: f.password, rememberMe: !!f.rememberMe });
+      localStorage.setItem('vybe_access_token', data.accessToken);
+      localStorage.setItem('vybe_refresh_token', data.refreshToken);
+      localStorage.setItem('vybe_user', JSON.stringify(data.user));
+      location.href = '/index.html';
+    });
+  };
+
+  signupForm.onsubmit = e => {
+    e.preventDefault();
+    submit(signupForm, async f => {
+      const data = await post('/api/auth/signup', { name: f.name, email: f.email, password: f.password });
+      signupForm.reset();
+      $('hint').className = 'hint';
+      $('hint').style.color = 'var(--muted)';
+      show('login');
+      loginForm.email.value = data.email;
+      say('Account created. Open the link we emailed you, then log in.', true);
+    });
+  };
+
+  $('resend').onclick = async () => {
+    try {
+      await post('/api/auth/resend-verification', { email: pendingEmail });
+      say('Verification email sent. Check your inbox.', true);
+      $('resend').hidden = true;
+    } catch (err) { say(err.message); }
+  };
+
+  if (location.hash === '#signup') show('signup');
+</script>
+</body>
+</html>
