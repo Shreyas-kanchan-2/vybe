@@ -11,6 +11,19 @@
     href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap"
     rel="stylesheet">
   <style>
+  .profile-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.profile-link img {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+}
     :root {
       --black: #080808;
       --acid: #CAFF00;
@@ -2221,10 +2234,9 @@
     <div class="nav-tag">Beta — Live Now</div>
     <div style="display: flex; gap: 12px; align-items: center;">
       <a class="nav-cta" href="/chat.html">Start Chatting →</a>
-      <button id="profile-icon-btn" class="profile-icon-btn" title="Profile & VHOMIES" aria-label="Profile and Vhomies" aria-haspopup="dialog" aria-expanded="false">
-        <img src="/logo.png" alt="VYBE Profile" class="profile-logo-img" />
-        <div id="profile-notif-badge" class="notif-badge" style="display: none;">0</div>
-      </button>
+      <a href="/auth.html" class="profile-icon-btn" title="Login / Sign up" aria-label="Login or Sign up">
+    <img src="/logo.png" alt="VYBE Profile" class="profile-logo-img" />
+</a>
     </div>
   </nav>
 
