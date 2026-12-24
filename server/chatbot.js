@@ -339,7 +339,7 @@ Example JSON output format:
         { role: 'system', content: systemPrompt + systemPromptSuffix },
         ...recentHistory
       ],
-      max_tokens: 80,
+      max_tokens: 512,
       temperature: 1.1
     }, {
       signal: timeoutController.signal
