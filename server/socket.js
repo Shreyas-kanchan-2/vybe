@@ -388,8 +388,10 @@ module.exports = function setupSockets(io) {
           const { chooseBotPersonality, startBotConversation, isOpenAIHealthy } = require('./chatbot');
           
           const isHealthy = await isOpenAIHealthy();
+          if (matchmakingTimers.get(socket.id) !== botTimer || !socket.connected) return;
           if (!isHealthy) {
             console.log(`[Bot Match] OpenAI is unhealthy. Keeping ${socket.id} in real user matchmaking queue.`);
+            matchmakingTimers.delete(socket.id);
             return;
           }
 
@@ -457,7 +459,7 @@ module.exports = function setupSockets(io) {
           // Start the bot greeting timer
           startBotConversation(socket, activeRooms[roomId]);
 
-        }, 6000);
+        }, 5000);
 
         matchmakingTimers.set(socket.id, botTimer);
       }

@@ -6,7 +6,8 @@ const offlineReplies = require('./offlineReplies');
 
 const OpenAI = require('openai');
 const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY || 'dummy_key',
+  apiKey: process.env.GROQ_API_KEY || 'dummy_key',
+  baseURL: 'https://api.groq.com/openai/v1',
 });
 
 const MAX_MESSAGES_PER_MINUTE = 20;
@@ -21,7 +22,7 @@ async function isOpenAIHealthy() {
     return cachedHealthStatus;
   }
   
-  if (!process.env.OPENAI_API_KEY) {
+  if (!process.env.GROQ_API_KEY) {
     cachedHealthStatus = false;
     lastHealthCheck = Date.now();
     return false;
@@ -29,7 +30,7 @@ async function isOpenAIHealthy() {
 
   try {
     await openai.chat.completions.create({
-      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+      model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
       messages: [{ role: "user", content: "hi" }],
       max_tokens: 1
     });
@@ -332,7 +333,7 @@ Example JSON output format:
   try {
     console.log("SENDING OPENAI REQUEST...");
     const response = await openai.chat.completions.create({
-      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+      model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
       response_format: { type: "json_object" },
       messages: [
         { role: 'system', content: systemPrompt + systemPromptSuffix },

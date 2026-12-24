@@ -186,14 +186,3 @@ function tryRestoreSession(userId) {
   console.log(`[Grace Period] Restored session for ${userId}. Room ${grace.roomId}.`);
   return grace;
 }
-const { attachBot } = require('./vybeBot');
-
-// when user joins queue with their mood
-const timer = setTimeout(() => {
-  if (!user.matched) user.stopBot = attachBot(user.socket, user.mood);
-}, 5000); // wait 8s for a real match first
-
-// when a real match is found
-clearTimeout(timer);
-user.stopBot?.();
-user.matched = true;
