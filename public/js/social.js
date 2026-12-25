@@ -55,6 +55,10 @@ const VybeSocial = (() => {
 
   function _registerWithServer() {
     if (!_socket || !_userId) return;
+    const token = _isLoggedIn ? _accessToken : null;
+    if ((_socket.auth?.token || null) !== (token || null)) { _socket.auth = { token }; _socket.disconnect().connect(); return; }
+    if (!_socket.connected) { if (!_socket.active) _socket.connect(); return; }
+
     _socket.emit('register_user', {
       userId: _userId,
       username: _username,
@@ -65,6 +69,8 @@ const VybeSocial = (() => {
   // ─── SESSION MANAGEMENT ──────────────────────────────────────────────────
 
   async function _restoreSession() {
+    if (new URLSearchParams(window.location.search).get('guest') === '1') { _isLoggedIn = false; _accessToken = null; _refreshToken = null; _setupGuestSession(); return; }
+
     _accessToken = localStorage.getItem('vybe_access_token');
     _refreshToken = localStorage.getItem('vybe_refresh_token');
 
@@ -96,12 +102,9 @@ const VybeSocial = (() => {
   }
 
   function _setupGuestSession() {
-    _userId = localStorage.getItem('vybe_user_id');
-    if (!_userId) {
-      _userId = generateUUID();
-      localStorage.setItem('vybe_user_id', _userId);
-    }
-    _username = localStorage.getItem('vybe_username') || '';
+    _userId = localStorage.getItem('vybe_guest_user_id') || generateUUID();
+    localStorage.setItem('vybe_guest_user_id', _userId);
+    _username = localStorage.getItem('vybe_guest_username') || '';
     _moodPref = localStorage.getItem('vybe_mood_pref') || 'hype';
     _registerWithServer();
   }

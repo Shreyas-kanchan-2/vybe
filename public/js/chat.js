@@ -5,7 +5,7 @@
 // will fail to parse entirely, breaking ALL functionality.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const socket = io((window.VYBE_CONFIG && window.VYBE_CONFIG.backendUrl) || window.location.origin, { transports: ['websocket', 'polling'] });
+const socket = io((window.VYBE_CONFIG && window.VYBE_CONFIG.backendUrl) || window.location.origin, { transports: ['websocket', 'polling'], auth: { token: new URLSearchParams(window.location.search).get('guest') === '1' ? null : localStorage.getItem('vybe_access_token') } });
 // Initialize Social modules
 VybeSocial.init(socket);
 VhomieChat.init(socket, VybeSocial.getUserId());
